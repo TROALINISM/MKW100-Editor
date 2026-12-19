@@ -17,6 +17,8 @@ A lighting and key editor for the **HyperX Alloy MKW100** keyboard on Windows. I
 - **Lighting:** six kinds, from a simple color to a keyboard you paint key by key
 - **Keys:** turn any key except Fn into another key, a shortcut, a mouse button or a media key, or switch it off
 - **Macros:** record what you type and play it with one key
+- **Game Mode:** choose the key that turns it on and off
+- **Read from the keyboard:** see the lighting, keys and macros that are stored in it
 - **Stays in the keyboard:** everything works without the editor, also on another PC
 
 ![MKW100 Editor with a painted keyboard](docs/screenshot.png)
@@ -136,7 +138,7 @@ This builds the program, runs the tests and puts `MKW100 Editor.exe` in the `dis
 
 ## Credits
 
-The lighting protocol, the LED positions and the preview formulas come from [MKW100 Studio](https://github.com/Tadakai/MKW100-Studio) by Tadakai, a Linux program under the MIT license. The key and macro protocol was worked out from HyperX's NGENUITY 2.39; none of its code is in here.
+The lighting protocol, the LED positions and the preview formulas come from [MKW100 Studio](https://github.com/Tadakai/MKW100-Studio) by Tadakai, a Linux program under the MIT license. The key and macro protocol was worked out from HyperX's NGENUITY 2.39, and reading and the Game Mode key from the keyboard firmware that comes with it; none of their code is in here.
 
 [Freebuff](https://freebuff.com) built the first version, a PowerShell program, and measured how the keyboard behaves on Windows. [Claude Code](https://claude.com/claude-code) rebuilt it as this program.
 
