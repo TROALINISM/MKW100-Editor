@@ -179,6 +179,7 @@ namespace Mkw100Editor.Model
                     Macro macro = setup.FindMacro(action.Macro);
                     string name = macro == null || macro.Name.Trim().Length == 0 ? "Macro" : macro.Name.Trim();
                     return name.Length <= 8 ? name : name.Substring(0, 7) + "\u2026";
+                case KeyActionKind.GameMode: return "Game\nMode";
                 case KeyActionKind.Off: return "Off";
                 default: return "";
             }

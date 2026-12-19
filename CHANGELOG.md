@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 (2026-12-20)
+
+- **Read from keyboard** shows the lighting, keys and macros that are stored in the keyboard. **Undo** brings back what was on screen
+- **Game Mode** is a new choice in **Keys**: any key can turn the keyboard's Game Mode on and off. While it is on, the keyboard ignores both Windows keys. It works without the editor
+- Macros can no longer be larger than the keyboard's memory for them, about 970 steps in total. Larger ones could have damaged the stored keys and lighting
+
 ## 1.1.0 (2026-12-20)
 
 - **Keys** at the top changes what a key does: another key or shortcut, a mouse button, a media key, a macro, or nothing

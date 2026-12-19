@@ -34,6 +34,7 @@
     <Compile Include="ModelTests.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="ProtocolTests.cs" />
+    <Compile Include="ReadTests.cs" />
     <Compile Include="StorageTests.cs" />
     <Compile Include="UpdateTests.cs" />
     <Compile Include="WindowTests.cs" />

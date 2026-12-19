@@ -42,6 +42,14 @@ namespace Mkw100Editor.Tests
             return setup;
         }
 
+        public static void GameModeRoundTrips()
+        {
+            var setup = new KeySetup();
+            setup.Actions[ScrollLock] = KeyAction.GameMode;
+            Check.True(setup.SameAs(KeySetupFormat.Parse(KeySetupFormat.Serialize(setup))), "in the file");
+            Check.Equal("0200AE00", string.Concat(KeyProtocol.BuildKeyTable(setup).Skip(ScrollLock * 4).Take(4).Select(b => b.ToString("X2"))), "entry");
+        }
+
         public static void MatchesWhatNgenuitySends()
         {
             string[] expected;
@@ -83,7 +91,7 @@ namespace Mkw100Editor.Tests
         public static void TooManyMacrosSendNothing()
         {
             var setup = new KeySetup();
-            int[] keys = KeyLayout.Leds.Where(KeySetup.CanAssign).Select(led => led.Index).Take(5).ToArray();
+            int[] keys = KeyLayout.Leds.Where(KeySetup.CanAssign).Select(led => led.Index).Take(3).ToArray();
             foreach (int key in keys)
             {
                 var macro = new Macro(Guid.NewGuid(), "Long", Enumerable.Range(0, Macro.MaximumEvents).Select(i => Key(4, i % 2 == 0, 10)));

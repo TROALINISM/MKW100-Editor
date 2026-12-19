@@ -11,6 +11,7 @@ namespace Mkw100Editor.Model
         Mouse,
         Media,
         Macro,
+        GameMode,
         Off
     }
 
@@ -45,6 +46,8 @@ namespace Mkw100Editor.Model
     public sealed class KeyAction
     {
         public static readonly KeyAction Normal = new KeyAction(KeyActionKind.Normal, 0, 0, Guid.Empty, 0);
+        /// <summary>Turns the keyboard's Game Mode on or off. While it is on, the keyboard ignores both Windows keys.</summary>
+        public static readonly KeyAction GameMode = new KeyAction(KeyActionKind.GameMode, 0, 0, Guid.Empty, 0);
         public static readonly KeyAction Off = new KeyAction(KeyActionKind.Off, 0, 0, Guid.Empty, 0);
 
         public readonly KeyActionKind Kind;
@@ -221,11 +224,17 @@ namespace Mkw100Editor.Model
             for (int i = 0; i < Actions.Length; i++) Actions[i] = KeyAction.Normal;
         }
 
+        public void CopyFrom(KeySetup other)
+        {
+            other.Actions.CopyTo(Actions, 0);
+            Macros.Clear();
+            Macros.AddRange(other.Macros);
+        }
+
         public KeySetup Clone()
         {
             var copy = new KeySetup();
-            Actions.CopyTo(copy.Actions, 0);
-            copy.Macros.AddRange(Macros);
+            copy.CopyFrom(this);
             return copy;
         }
 

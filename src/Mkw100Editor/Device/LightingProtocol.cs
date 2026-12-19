@@ -80,6 +80,40 @@ namespace Mkw100Editor.Device
             return packets;
         }
 
+        /// <summary>The lighting that is stored in the keyboard.</summary>
+        /// <param name="current">Keeps the settings of the effects that the keyboard is not showing.</param>
+        /// <exception cref="KeyboardException">The keyboard did not answer, or its lighting is unknown.</exception>
+        public static LightingState Read(IKeyboardChannel channel, LightingState current)
+        {
+            return Read(channel, current, Thread.Sleep);
+        }
+
+        public static LightingState Read(IKeyboardChannel channel, LightingState current, Action<int> pause)
+        {
+            int tableStart = SetupHeads.Length * PacketLength;
+            int choice = tableStart + KeyLayout.TableSize * 4;
+            byte[] data = KeyboardMemory.Read(channel, KeyboardMemory.CommandLighting, choice / PacketLength + 1, pause);
+            if (!Enum.IsDefined(typeof(EffectId), data[choice]) || data[choice + 62] != 0xAA || data[choice + 63] != 0x55)
+                throw new KeyboardException("The keyboard has lighting that this program does not know.");
+
+            LightingState state = current.Clone();
+            state.Effect = (EffectId)data[choice];
+            state.Brightness = LightingState.ClampLevel(data[choice + 1]);
+            for (int i = 0; i < KeyLayout.TableSize; i++) state.Keys[i] = ReadColor(data, tableStart + i * 4 + 1);
+
+            int setup = Array.FindIndex(SetupHeads, head => head[0] == data[choice]) * PacketLength;
+            if (setup < 0) return state;
+            EffectInfo info = state.Info;
+            EffectSettings active = state.Active;
+            for (int i = 0; i < info.ColorCount; i++) active.Colors[i] = ReadColor(data, setup + 1 + i * 3);
+            if (info.Allows((Direction)data[setup + 61])) active.Direction = (Direction)data[setup + 61];
+            state.Brightness = LightingState.ClampLevel(data[setup + 62]);
+            if (info.HasSpeed) active.Speed = LightingState.ClampLevel(data[setup + 63]);
+            return state;
+        }
+
+        private static Rgb ReadColor(byte[] data, int offset) { return new Rgb(data[offset], data[offset + 1], data[offset + 2]); }
+
         private static byte[] BuildSetup(int index, LightingState state)
         {
             byte[] packet = NewPacket(SetupHeads[index]);

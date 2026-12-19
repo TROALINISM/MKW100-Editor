@@ -192,6 +192,8 @@
         <DockPanel Grid.Row="4" Margin="28,14,28,18" MaxWidth="1172">
             <Button x:Name="ApplyButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Width="200" Height="42" FontSize="14.5" Click="OnApply"
                     ToolTip="Store this in the keyboard (Ctrl+Enter)" ToolTipService.ShowOnDisabled="True" Content="Apply to keyboard" />
+            <Button x:Name="ReadButton" DockPanel.Dock="Right" Height="42" Width="166" Margin="0,0,10,0" FontSize="14" Click="OnRead"
+                    ToolTipService.ShowOnDisabled="True" Content="Read from keyboard" />
             <TextBlock x:Name="StatusIcon" Style="{StaticResource Icon}" FontSize="16" Margin="2,0,10,0" />
             <TextBlock x:Name="Status" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,24,0" AutomationProperties.LiveSetting="Polite" />
         </DockPanel>

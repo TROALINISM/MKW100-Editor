@@ -48,6 +48,7 @@ namespace Mkw100Editor.Controls
             AddKind(KeyActionKind.Mouse, "Mouse", "\uE962", "A mouse button or the wheel");
             AddKind(KeyActionKind.Media, "Media", "\uE767", "Volume, music, web and more");
             AddKind(KeyActionKind.Macro, "Macro", "\uE768", "A series of keys and clicks");
+            AddKind(KeyActionKind.GameMode, "Game Mode", "\uE7FC", "Turns the keyboard's Game Mode on and off");
             AddKind(KeyActionKind.Off, "Off", "\uE711", "The key does nothing");
 
             foreach (Shortcut item in KeyNames.Shortcuts)
@@ -162,6 +163,7 @@ namespace Mkw100Editor.Controls
             string name = chosen ? KeyNames.OfPosition(KeyLayout.Find(selected)) : "";
             Message.Text = !chosen ? "Click a key on the picture to change what it does."
                 : kind == KeyActionKind.Normal ? name + " works as usual."
+                : kind == KeyActionKind.GameMode ? name + " turns Game Mode on and off.\nWhile it is on, the keyboard ignores both Windows keys. This works without the editor."
                 : kind == KeyActionKind.Off ? name + " does nothing." : "";
             KeyChoice.Visibility = Visible(chosen && kind == KeyActionKind.Key);
             MouseChoice.Visibility = Visible(chosen && kind == KeyActionKind.Mouse);
@@ -288,9 +290,9 @@ namespace Mkw100Editor.Controls
         private void Open(KeyActionKind kind)
         {
             StopListening();
-            if (kind == KeyActionKind.Normal || kind == KeyActionKind.Off)
+            if (kind == KeyActionKind.Normal || kind == KeyActionKind.Off || kind == KeyActionKind.GameMode)
             {
-                Assign(kind == KeyActionKind.Off ? KeyAction.Off : KeyAction.Normal);
+                Assign(kind == KeyActionKind.Off ? KeyAction.Off : kind == KeyActionKind.GameMode ? KeyAction.GameMode : KeyAction.Normal);
                 return;
             }
             opened = kind;

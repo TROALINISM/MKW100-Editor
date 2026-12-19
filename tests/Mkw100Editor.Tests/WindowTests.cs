@@ -44,6 +44,25 @@ namespace Mkw100Editor.Tests
                 if (Problem != null) throw new KeyboardException(Problem);
                 lock (WrittenKeys) WrittenKeys.Add(setup);
             }
+
+            public LightingState StoredLighting = new LightingState();
+            public KeySetup StoredKeys = new KeySetup();
+            public int UnknownKeys;
+
+            public LightingState Read(LightingState current)
+            {
+                Gate.WaitOne();
+                if (Problem != null) throw new KeyboardException(Problem);
+                return StoredLighting;
+            }
+
+            public KeySetup Read(KeySetup current, out int unknown)
+            {
+                Gate.WaitOne();
+                if (Problem != null) throw new KeyboardException(Problem);
+                unknown = UnknownKeys;
+                return StoredKeys;
+            }
         }
 
         private static void WithWindow(Action<MainWindow, FakeKeyboard, ProfileStore> test)
@@ -257,6 +276,47 @@ namespace Mkw100Editor.Tests
                 Click(window.ApplyButton);
                 Pump(() => window.ApplyButton.IsEnabled);
                 Check.Equal("Broken cable.", window.Status.Text, "problem");
+            });
+        }
+
+        public static void ReadingShowsWhatTheKeyboardHas()
+        {
+            WithWindow((window, keyboard, store) =>
+            {
+                Choose(window.Effects, EffectId.Solid);
+                keyboard.StoredLighting.Effect = EffectId.Breathing;
+                keyboard.Gate.Reset();
+                Click(window.ReadButton);
+                Check.True(!window.ApplyButton.IsEnabled && !window.Board.IsEnabled, "locked while reading");
+                keyboard.Gate.Set();
+                Pump(() => window.ReadButton.IsEnabled);
+                Check.True(window.Board.IsEnabled, "unlocked");
+                Check.Equal(EffectId.Breathing, window.Lighting.Effect, "effect read");
+                Check.True(window.Status.Text.StartsWith("The keyboard has this lighting", StringComparison.Ordinal), window.Status.Text);
+                Click(window.UndoButton);
+                Check.Equal(EffectId.Solid, window.Lighting.Effect, "undo");
+
+                Click(window.KeysMode);
+                keyboard.StoredKeys.Actions[113] = KeyAction.GameMode;
+                Click(window.ReadButton);
+                Pump(() => window.ReadButton.IsEnabled);
+                Check.Equal(KeyActionKind.GameMode, window.KeyAssignments.Actions[113].Kind, "key read");
+                Check.True(window.Status.Text.StartsWith("The keyboard has these keys", StringComparison.Ordinal), window.Status.Text);
+                Check.Equal(0, keyboard.Written.Count + keyboard.WrittenKeys.Count, "reading writes nothing");
+
+                keyboard.UnknownKeys = 2;
+                Click(window.ReadButton);
+                Pump(() => window.ReadButton.IsEnabled);
+                Check.True(window.Status.Text.StartsWith("2 keys do something", StringComparison.Ordinal), window.Status.Text);
+
+                keyboard.Problem = "Broken cable.";
+                Click(window.ReadButton);
+                Pump(() => window.ReadButton.IsEnabled);
+                Check.Equal("Broken cable.", window.Status.Text, "problem");
+
+                window.Keys.Selected = 115;
+                Choose(window.Keys.Kinds, KeyActionKind.GameMode);
+                Check.Equal("Game\nMode", window.Board.KeyLabels[115], "label");
             });
         }
 
@@ -667,6 +727,10 @@ namespace Mkw100Editor.Tests
                 window.Keys.Selected = 92;
                 Choose(window.Keys.Kinds, KeyActionKind.Off);
                 Save(window.Root, "keys-off");
+                window.Keys.Selected = 113;
+                window.Board.SelectedKey = 113;
+                Choose(window.Keys.Kinds, KeyActionKind.GameMode);
+                Save(window.Root, "keys-gamemode");
                 give(55, KeyActionKind.Key, window.Keys.Shortcuts, 7);
                 window.Board.SelectedKey = 55;
                 Save(window.Root, "keys-key");

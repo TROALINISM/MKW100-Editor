@@ -8,7 +8,7 @@
 
         <Border Margin="28,14,28,0" MaxWidth="1172" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="10" Height="232">
             <Grid Margin="20,18,20,16">
-                <TextBlock x:Name="Message" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="14.5" Foreground="{StaticResource TextMuted}" />
+                <TextBlock x:Name="Message" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="14.5" LineHeight="26" TextAlignment="Center" Foreground="{StaticResource TextMuted}" />
 
                 <StackPanel x:Name="KeyChoice" Orientation="Horizontal" HorizontalAlignment="Center">
                     <StackPanel Width="250">

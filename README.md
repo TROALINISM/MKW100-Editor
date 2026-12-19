@@ -68,6 +68,7 @@ Press **Keys** at the top, click a key on the picture, and choose what it does:
 | **Mouse** | Clicks or turns the wheel |
 | **Media** | Changes the volume, controls music, opens the calculator and more |
 | **Macro** | Plays a series of keys and clicks: once, repeated, or while you hold it |
+| **Game Mode** | Turns Game Mode on and off. While it is on, the keyboard ignores both Windows keys |
 | **Off** | Does nothing |
 
 To make a macro, press **New macro**, then **Record**, and type. Afterwards you can add clicks, remove steps and change the waiting times.
@@ -75,6 +76,10 @@ To make a macro, press **New macro**, then **Record**, and type. Afterwards you 
 **Apply to keyboard** replaces all key assignments and macros in the keyboard, including ones made with NGENUITY. To go back, choose **Reset all keys** in the menu with the three dots. The Fn key cannot be changed.
 
 Every choice in this table was tested on a real keyboard, with macros that play once and that repeat. Macros that play while held and clicks inside macros use the same format as HyperX's own program, but are not confirmed yet. Please [report](https://github.com/TROALINISM/MKW100-Editor/issues/new/choose) what does not work.
+
+### Read from the keyboard
+
+**Read from keyboard** shows what is stored in the keyboard: the lighting, or the keys and macros when **Keys** is open. It replaces what is on screen; **Undo** brings that back. The keyboard does not store macro names, so macros that the editor does not know get names such as "From keyboard 1".
 
 ### Shortcuts
 
@@ -97,9 +102,9 @@ The editor looks for a new version when it starts and every 12 hours. For this i
 
 ## What it cannot do
 
-- **Change Game Mode.** HyperX's own program has no command for it on this keyboard.
+- **Change what Game Mode blocks.** The keyboard blocks the two Windows keys and has no setting for more. Blocking shortcuts such as Alt+Tab would only work while the editor is running. You can still set single keys to **Off**, with or without Game Mode.
 - **Update the firmware.** This is left out on purpose, because a failed update can make the keyboard unusable.
-- **Read the keyboard.** The editor shows what you made in it. It does not notice lighting changed with the keyboard's own keys, or keys changed by another program.
+- **Notice changes by itself.** It does not see lighting changed with the keyboard's own keys, or keys changed by another program, until you press **Read from keyboard**.
 
 ## If something goes wrong
 

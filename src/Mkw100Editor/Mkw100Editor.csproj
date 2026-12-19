@@ -76,6 +76,7 @@
     </Compile>
     <Compile Include="Device\HidKeyboard.cs" />
     <Compile Include="Device\KeyboardLink.cs" />
+    <Compile Include="Device\KeyboardMemory.cs" />
     <Compile Include="Device\KeyProtocol.cs" />
     <Compile Include="Device\LightingProtocol.cs" />
     <Compile Include="Device\NativeMethods.cs" />

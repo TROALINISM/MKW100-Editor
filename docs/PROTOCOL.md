@@ -97,7 +97,7 @@ They use the same channel as the lighting, `MI_00` with 65-byte reports. Byte po
 
 ### Key assignment
 
-The whole table is sent each time. NGENUITY has no command to read it back.
+The whole table is sent each time. NGENUITY never reads it back, but the keyboard can: see "Reading".
 
 | Step | Packet | Then |
 |---|---|---|
@@ -123,6 +123,7 @@ An entry is at the table position of its key:
 | Media key | `03 <low> <high> 00`, with the USB HID consumer number, such as `E9 00` for volume up |
 | Macro | `06 <number> <mode> 00`: the macro's place in the macro table from 0; mode `00` once, `02` repeat, `03` repeat while held |
 | Disabled | `05 00 00 00` |
+| Game Mode on or off | `02 00 AE 00`. Found in the firmware, not used by NGENUITY, works on a real keyboard (device version `0x2102`) |
 
 Modifiers are added together: left Ctrl `01`, Shift `02`, Alt `04`, Win `08`, and right Ctrl `10`, Shift `20`, Alt `40`, Win `80`. Windows shortcuts are keyboard keys with modifiers, such as `02 01 06 00` for Ctrl+C.
 
@@ -155,6 +156,24 @@ The data is one block, cut into pieces of 64 bytes. All numbers have the low byt
 
 NGENUITY replaces the low byte of a delay with `64` (100 ms) when that byte is 0. It keeps the number of data packets in one byte, so it cannot send more than 255 of them.
 
+**The keyboard has room for only 128 data packets (8192 bytes).** The macros are followed by the key table and the lighting. According to the firmware, it erases memory for the announced number of packets before it checks that number, so this project never announces more than 128 and the end packet.
+
+## Reading
+
+NGENUITY does not do this. The commands were found in the firmware that comes with it, and work on a real keyboard (device version `0x2102`). They copy stored data into the replies and change nothing.
+
+| Command | Reads | Packets |
+|---|---|---|
+| `04 07` | Key table | 9 |
+| `04 09` | Lighting, in the layout in which it is sent | 15 |
+| `04 0B` | Macros | 128 |
+
+1. Send the command with the number of packets in `[8]`. Wait 20 ms and read the reply: `04 <command> 00 01`.
+2. Read that many packets, 8 ms apart. They are plain data without a header.
+3. Send `04 02`, wait 20 ms and read the reply. `[4]` to `[7]` hold the sum of all bytes that were read, low byte first.
+
+Memory that was never written can be `FF`.
+
 ### Other commands in the same code
 
 | Command | Purpose |
@@ -164,7 +183,7 @@ NGENUITY replaces the low byte of a delay with `64` (100 ms) when that byte is 0
 
 ## Not possible or not known
 
-- **Game Mode settings:** NGENUITY has no command for them on this keyboard. Its function for it is empty. The keyboard only reports when Game Mode is turned on or off, with the input report `05 07 xx 01` or `05 07 xx 00`.
+- **Game Mode settings:** none were found. NGENUITY's function for them is empty. In the firmware, Game Mode is one switch in working memory, and while it is on, the code skips the two Windows keys (`E3` and `E7`). There is no list of blocked keys. NGENUITY expects the input report `05 07 xx 01` or `05 07 xx 00` when it changes; where the firmware would send it was not found.
 - **Firmware updates:** left out on purpose. A failed update can make the keyboard unusable.
 - **The vendor channel `MI_01&Col04`:** the commands above do not use it.
 

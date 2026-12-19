@@ -17,7 +17,12 @@ namespace Mkw100Editor.Device
         private const int MacroTableLength = 400;
         private const int MaximumMacros = MacroTableLength / 4;
         private const int MacroStepLength = 8;
-        private const int MaximumMacroPackets = 255;
+        // All the room there is. NGENUITY sends up to 255, but the firmware erases memory for as many packets as announced
+        // before it checks the number, and the key table and the lighting come right after the macros.
+        private const int MaximumMacroPackets = 128;
+
+        // Not from NGENUITY: the firmware's own number for its Game Mode key, see docs/PROTOCOL.md
+        private const byte GameModeKey = 0xAE;
 
         private const byte CommandBegin = 0xAB;
         private const byte CommandSave = 0x02;
@@ -50,6 +55,7 @@ namespace Mkw100Editor.Device
                 case KeyActionKind.Key: return new byte[] { 2, (byte)action.Modifiers, (byte)action.Code, 0 };
                 case KeyActionKind.Mouse: return new byte[] { 1, (byte)(action.Code >> 8), (byte)action.Code, 0 };
                 case KeyActionKind.Media: return new byte[] { 3, (byte)action.Code, (byte)(action.Code >> 8), 0 };
+                case KeyActionKind.GameMode: return new byte[] { 2, 0, GameModeKey, 0 };
                 case KeyActionKind.Off: return new byte[] { 5, 0, 0, 0 };
                 case KeyActionKind.Macro:
                     int number = macros.IndexOf(setup.FindMacro(action.Macro));
@@ -156,6 +162,90 @@ namespace Mkw100Editor.Device
             transfer.End();
             transfer.Pause(10);
             transfer.Command(CommandFinish);
+        }
+
+        /// <summary>The keys and macros that are stored in the keyboard.</summary>
+        /// <param name="current">Gives known macros their names back, and keeps the macros that are not on a key.</param>
+        /// <param name="unknown">How many keys do something this program does not know. They are normal in the result.</param>
+        /// <exception cref="KeyboardException">The keyboard did not answer.</exception>
+        public static KeySetup Read(IKeyboardChannel channel, KeySetup current, out int unknown)
+        {
+            return Read(channel, current, out unknown, Thread.Sleep);
+        }
+
+        public static KeySetup Read(IKeyboardChannel channel, KeySetup current, out int unknown, Action<int> pause)
+        {
+            byte[] table = KeyboardMemory.Read(channel, KeyboardMemory.CommandKeys, KeyLayout.TableSize * EntryLength / PacketLength, pause);
+            int[] positions = KeyLayout.Leds.Where(KeySetup.CanAssign).Select(led => led.Index).ToArray();
+            byte[] block = positions.Any(i => table[i * EntryLength] == 6)
+                ? KeyboardMemory.Read(channel, KeyboardMemory.CommandMacros, MaximumMacroPackets, pause)
+                : null;
+
+            var setup = new KeySetup();
+            setup.Macros.AddRange(current.Macros);
+            var read = new Dictionary<int, Macro>();
+            unknown = 0;
+            foreach (int i in positions)
+            {
+                KeyAction action = ReadEntry(table, i * EntryLength, block, read, setup);
+                if (action == null) unknown++;
+                else setup.Actions[i] = action;
+            }
+            return setup;
+        }
+
+        // Null if the entry is unknown
+        private static KeyAction ReadEntry(byte[] table, int at, byte[] block, Dictionary<int, Macro> read, KeySetup setup)
+        {
+            byte first = table[at + 1], second = table[at + 2];
+            switch (table[at])
+            {
+                case 0: return KeyAction.Normal;
+                case 1: return KeyNames.Mouse.Any(item => item.Code == (first << 8 | second)) ? KeyAction.ForMouse(first << 8 | second) : null;
+                case 2:
+                    if (first == 0 && second == GameModeKey) return KeyAction.GameMode;
+                    return second == 0 || KeyNames.IsKey(second) ? KeyAction.ForKey((KeyModifiers)first, second) : null;
+                case 3: return KeyNames.Media.Any(item => item.Code == (first | second << 8)) ? KeyAction.ForMedia(first | second << 8) : null;
+                case 5: return KeyAction.Off;
+                case 6:
+                    Macro macro;
+                    if (!Enum.IsDefined(typeof(MacroMode), second)) return null;
+                    if (!read.TryGetValue(first, out macro)) read[first] = macro = ReadMacro(block, first, setup);
+                    return macro == null ? null : KeyAction.ForMacro(macro.Id, (MacroMode)second);
+                default: return null;
+            }
+        }
+
+        private static Macro ReadMacro(byte[] block, int number, KeySetup setup)
+        {
+            if (number >= MaximumMacros) return null;
+            int start = BitConverter.ToInt32(block, number * 4);
+            if (start < MacroTableLength || start > block.Length - 8) return null;
+            int count = BitConverter.ToInt32(block, start) / 2;
+            if (count < 1 || count > (block.Length - start - 8) / MacroStepLength) return null;
+
+            var steps = new List<MacroEvent>();
+            for (int i = 0; i < count; i++)
+            {
+                int at = start + 8 + i * MacroStepLength;
+                byte code = block[at + 2];
+                int kind = block[at + 3] & 0x7F;
+                if (kind != 0x30 && kind != 0x10 && kind != 0x20) return null;
+                steps.Add(new MacroEvent(kind == 0x30 ? MacroEventKind.Key : kind == 0x10 ? MacroEventKind.Button : MacroEventKind.Wheel,
+                    code, (block[at + 3] & 0x80) != 0, block[at + 4] | block[at + 5] << 8));
+            }
+
+            // The keyboard does not store names, but the program may know this macro
+            byte[] content = steps.SelectMany(BuildStep).ToArray();
+            Macro known = setup.Macros.FirstOrDefault(m => m.BalancedEvents().SelectMany(BuildStep).SequenceEqual(content));
+            if (known != null) return known;
+            if (steps.Count > Macro.MaximumEvents) return null;
+
+            int name = 1;
+            while (setup.Macros.Any(m => m.Name == "From keyboard " + name)) name++;
+            var macro = new Macro(Guid.NewGuid(), "From keyboard " + name, steps);
+            setup.Macros.Add(macro);
+            return macro;
         }
 
         private static byte[] Slice(byte[] data, int index)

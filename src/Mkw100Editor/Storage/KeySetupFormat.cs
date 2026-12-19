@@ -108,6 +108,8 @@ namespace Mkw100Editor.Storage
                     if (!Guid.TryParse(Get(values, "macro") as string, out macro) || setup.FindMacro(macro) == null) return KeyAction.Normal;
                     TryEnum(Get(values, "mode"), out mode);
                     return KeyAction.ForMacro(macro, mode);
+                case KeyActionKind.GameMode:
+                    return KeyAction.GameMode;
                 case KeyActionKind.Off:
                     return KeyAction.Off;
                 default:

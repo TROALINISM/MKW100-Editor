@@ -536,41 +536,85 @@ namespace Mkw100Editor
 
         private void OnApply(object sender, RoutedEventArgs e) { Apply(); }
 
-        private async void Apply()
+        private void Apply()
+        {
+            if (EditingKeys)
+            {
+                Keys.StopListening();
+                KeySetup sent = keyEditor.State;
+                appliedKeys = null;
+                Transfer(ApplyButton, "Applying\u2026", "Storing the keys in the keyboard. Do not type until it is done.",
+                    () => { keyboard.Write(sent); return () => { appliedKeys = sent; return null; }; });
+            }
+            else
+            {
+                LightingState sent = editor.State;
+                applied = null;
+                Transfer(ApplyButton, "Applying\u2026", "Storing the lighting in the keyboard.",
+                    () => { keyboard.Write(sent); return () => { applied = sent; return null; }; });
+            }
+        }
+
+        private void OnRead(object sender, RoutedEventArgs e)
+        {
+            if (EditingKeys)
+            {
+                Keys.StopListening();
+                KeySetup current = keyEditor.State;
+                Transfer(ReadButton, "Reading\u2026", "Reading the keys from the keyboard. Do not type until it is done.", () =>
+                {
+                    int unknown;
+                    KeySetup read = keyboard.Read(current, out unknown);
+                    return () =>
+                    {
+                        keyEditor.Edit(s => s.CopyFrom(read));
+                        appliedKeys = unknown == 0 ? keyEditor.State : null;
+                        return unknown == 0 ? null : unknown + (unknown == 1 ? " key does" : " keys do")
+                            + " something this editor does not know. Here they are normal, and applying makes them normal.";
+                    };
+                });
+            }
+            else
+            {
+                LightingState current = editor.State;
+                Transfer(ReadButton, "Reading\u2026", "Reading the lighting from the keyboard.", () =>
+                {
+                    LightingState read = keyboard.Read(current);
+                    return () =>
+                    {
+                        editor.Edit(s => s.CopyFrom(read));
+                        applied = editor.State;
+                        return null;
+                    };
+                });
+            }
+        }
+
+        /// <param name="work">Runs in the background. What it returns runs in the window after a success, and may return a message.</param>
+        private async void Transfer(Button button, string label, string message, Func<Func<string>> work)
         {
             if (busy || !connected) return;
-            Keys.StopListening();
             busy = true;
-            ApplyButton.IsEnabled = false;
-            ApplyButton.Content = "Applying\u2026";
-            bool keys = EditingKeys;
-            Say(keys ? "Storing the keys in the keyboard. Do not type until it is done." : "Storing the lighting in the keyboard.", Tone.Info);
+            ApplyButton.IsEnabled = ReadButton.IsEnabled = false;
+            // What is read replaces what is on screen
+            if (button == ReadButton) Board.IsEnabled = Keys.IsEnabled = Effects.IsEnabled = EffectSettings.IsEnabled = false;
+            button.Content = label;
+            Say(message, Tone.Info);
 
-            LightingState sent = editor.State;
-            KeySetup sentKeys = keyEditor.State;
             string problem = null;
             try
             {
-                if (keys)
-                {
-                    await Task.Run(() => keyboard.Write(sentKeys));
-                    appliedKeys = sentKeys;
-                }
-                else
-                {
-                    await Task.Run(() => keyboard.Write(sent));
-                    applied = sent;
-                }
+                Func<string> finish = await Task.Run(work);
+                problem = finish();
             }
             catch (KeyboardException error)
             {
-                if (keys) appliedKeys = null;
-                else applied = null;
                 problem = error.Message;
             }
             finally
             {
                 busy = false;
+                Board.IsEnabled = Keys.IsEnabled = Effects.IsEnabled = EffectSettings.IsEnabled = true;
             }
 
             ShowSync();
@@ -583,8 +627,10 @@ namespace Mkw100Editor
         {
             ShowProfileName();
             if (busy) return;
-            ApplyButton.IsEnabled = connected;
+            ApplyButton.IsEnabled = ReadButton.IsEnabled = connected;
             ApplyButton.Content = "Apply to keyboard";
+            ReadButton.Content = "Read from keyboard";
+            ReadButton.ToolTip = EditingKeys ? "Show the keys and macros that are stored in the keyboard" : "Show the lighting that is stored in the keyboard";
 
             if (EditingKeys)
             {
