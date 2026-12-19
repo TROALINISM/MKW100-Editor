@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.1 (2026-12-20)
+
+- Applying keys and macros is more robust: the editor uses the correct report number for the keyboard's handshake, and stops before storing anything if the handshake fails
+- GitHub signs a record of how the program was built. See "Check the download" on the front page
+
 ## 1.2.0 (2026-12-20)
 
 - **Read from keyboard** shows the lighting, keys and macros that are stored in the keyboard. **Undo** brings back what was on screen

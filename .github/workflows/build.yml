@@ -37,11 +37,17 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: MKW100 Editor
+      # A signed record that this workflow built the file
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: MKW100 Editor.exe
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}

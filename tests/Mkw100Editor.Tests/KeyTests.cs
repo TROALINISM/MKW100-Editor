@@ -204,6 +204,15 @@ namespace Mkw100Editor.Tests
             Check.Equal(1, setup.Macros[0].Events.Count, "steps");
         }
 
+        public static void AFailedChallengeStopsTheTransfer()
+        {
+            var channel = new FakeChannel { FailingPacket = 2 };
+            var setup = new KeySetup();
+            setup.Actions[W] = KeyAction.Off;
+            Check.Throws<KeyboardException>(() => KeyProtocol.Write(channel, setup, ms => { }));
+            Check.Equal("04AB,RANDOM,0402,0402", string.Join(",", channel.Sent.Select(s => s == "RANDOM" ? s : s.Substring(0, 4))), "packets");
+        }
+
         private sealed class FakeChannel : IKeyboardChannel
         {
             public readonly List<string> Sent = new List<string>();
@@ -213,12 +222,13 @@ namespace Mkw100Editor.Tests
 
             public bool Send(byte[] packet)
             {
+                // The golden files have a word in place of the random packet
+                bool challenge = last != null && last[0] == 4 && last[1] == 0xAB;
                 last = packet;
-                Sent.Add(string.Concat(packet.Select(b => b.ToString("X2"))));
+                if (challenge) Check.True(packet.Length == 64 && packet[0] != 4, "the challenge is no command");
+                Sent.Add(challenge ? "RANDOM" : string.Concat(packet.Select(b => b.ToString("X2"))));
                 return Sent.Count != FailingPacket;
             }
-
-            public void SendNoise() { Sent.Add("RANDOM"); }
 
             public byte[] Receive()
             {

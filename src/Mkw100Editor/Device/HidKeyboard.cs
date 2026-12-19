@@ -108,14 +108,6 @@ namespace Mkw100Editor.Device
             return packet;
         }
 
-        public void SendNoise()
-        {
-            var report = new byte[ReportLength];
-            new Random().NextBytes(report);
-            if (report[0] == 0) report[0] = 1;
-            NativeMethods.HidD_SetFeature(handle, report, report.Length);
-        }
-
         public void Dispose()
         {
             handle.Dispose();

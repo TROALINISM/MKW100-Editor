@@ -38,6 +38,32 @@ A lighting and key editor for the **HyperX Alloy MKW100** keyboard on Windows. I
 
 It is one small file. It needs Windows 10 or 11, and no installation, driver or administrator rights. Windows may warn you the first time, because the file is not signed.
 
+### Check the download
+
+You do not have to do this; updates inside the editor are checked automatically. GitHub shows the SHA-256 checksum of the program on the [release page](https://github.com/TROALINISM/MKW100-Editor/releases/latest). Compare it with the one of your file:
+
+```powershell
+Get-FileHash "MKW100.Editor.exe"
+```
+
+The same checksum means that the file arrived unchanged. Versions after 1.2.0 also have a signed record that GitHub built them from the code on this page. With the [GitHub command line](https://cli.github.com) you can check it:
+
+```powershell
+gh attestation verify "MKW100.Editor.exe" --repo TROALINISM/MKW100-Editor
+```
+
+Neither of these is a Windows signature, so the warning stays.
+
+### Tested with
+
+| | Tested | Not tested |
+|---|---|---|
+| Keyboard | One HyperX Alloy MKW100 with device version 2102 | Other versions |
+| Layout | US, as the editor shows it | Other layouts |
+| Windows | Windows 11 | Windows 10 |
+
+To see the version of yours, hold the pointer over **Keyboard connected** at the top right. If you have another one, please [tell us](https://github.com/TROALINISM/MKW100-Editor/issues/new/choose) how it works.
+
 ## Use it
 
 1. Choose an effect: **Solid, Breathing, Color cycle, Wave, Stacking** or **Paint**.
@@ -70,7 +96,7 @@ Press **Keys** at the top, click a key on the picture, and choose what it does:
 | **Mouse** | Clicks or turns the wheel |
 | **Media** | Changes the volume, controls music, opens the calculator and more |
 | **Macro** | Plays a series of keys and clicks: once, repeated, or while you hold it |
-| **Game Mode** | Turns Game Mode on and off. While it is on, the keyboard ignores both Windows keys |
+| **Game Mode** | Turns Game Mode on and off. While it is on, the keyboard ignores both Windows keys. Fn+F12 does the same |
 | **Off** | Does nothing |
 
 To make a macro, press **New macro**, then **Record**, and type. Afterwards you can add clicks, remove steps and change the waiting times.

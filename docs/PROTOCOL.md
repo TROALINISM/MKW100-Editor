@@ -28,6 +28,8 @@ A report has 65 bytes: the report ID `0`, then the 64-byte packet. Byte position
 
 Every change sends all 17 packets and stores the result in the keyboard's memory. Wait 16 ms after each packet.
 
+According to the firmware, each transfer erases the keyboard's flash memory for the lighting and writes it again. The keyboard also does this when its own keys change the lighting. How many times the memory can be written is not known. Send a transfer when the user asks for it, not for every step of a preview.
+
 | Packet | Content |
 |---|---|
 | 1 | Start: `[0]=04 [1]=0A [8]=0F`. Wait 9 ms more, read the reply, then wait 24 ms. |
@@ -102,7 +104,7 @@ The whole table is sent each time. NGENUITY never reads it back, but the keyboar
 | Step | Packet | Then |
 |---|---|---|
 | 1 | `04 AB` | Check; stop if it fails |
-| 2 | 65 random bytes, also in place of the report ID; Windows may refuse them | Wait 5 ms |
+| 2 | Challenge: 64 random bytes, see below | Stop if it cannot be sent. Wait 5 ms |
 | 3 | `04 02` | Check; stop if it fails. Wait 10 ms. |
 | 4 | `04 08`, `[8]=0A` (number of packets that follow) | Wait 20 ms, check; stop if it fails |
 | 5 | 9 packets with the table, 16 entries of 4 bytes in each | Wait 5 ms before each, 10 ms after the last |
@@ -127,6 +129,21 @@ An entry is at the table position of its key:
 
 Modifiers are added together: left Ctrl `01`, Shift `02`, Alt `04`, Win `08`, and right Ctrl `10`, Shift `20`, Alt `40`, Win `80`. Windows shortcuts are keyboard keys with modifiers, such as `02 01 06 00` for Ctrl+C.
 
+#### The challenge
+
+Steps 1 to 3 are a challenge and an answer. They store nothing.
+
+| What | How it is known |
+|---|---|
+| NGENUITY sends `04 AB`, a random packet and `04 02`, and only checks that the replies are good. It does not look at the answer | NGENUITY's code |
+| After `04 AB` the keyboard takes the next packet as the challenge, whatever it contains. It does not run or store it | Firmware |
+| The keyboard mixes 6 bytes of the challenge with a value stored in its chip. The result is in `[4]` to `[7]` of the reply to `04 02` | Firmware. On a real keyboard, the answer changed with the challenge |
+| It is there to check that the keyboard is genuine | **A guess.** Nothing seen so far uses the answer |
+
+NGENUITY fills all 65 bytes of the report at random, also the report ID. The keyboard has no numbered reports here, so the correct ID is `0`. Windows 11 accepted random IDs and the keyboard answered, but this project always sends `0` and does not depend on that.
+
+If the challenge cannot be sent, the keyboard still waits for it and would take the next command for it. This project then sends `04 02` twice, the first as the challenge and the second to end it, and stops before anything is stored.
+
 ### Macros
 
 NGENUITY sends all macros first and the key table after them.
@@ -134,7 +151,7 @@ NGENUITY sends all macros first and the key table after them.
 | Step | Packet | Then |
 |---|---|---|
 | 1 | `04 AB` | Check; stop if it fails |
-| 2 | 65 random bytes, as above | Wait 10 ms |
+| 2 | Challenge, as above | Stop if it cannot be sent. Wait 10 ms |
 | 3 | `04 02` | Check, but go on either way. Wait 10 ms. |
 | 4 | `04 0C`, `[8]` and `[9]` = number of data packets + 1, low byte first | Wait 2 ms for each of these packets, check; stop if it fails |
 | 5 | The data packets | Wait 5 ms after each, 10 ms more after the last |
@@ -183,7 +200,7 @@ Memory that was never written can be `FF`.
 
 ## Not possible or not known
 
-- **Game Mode settings:** none were found. NGENUITY's function for them is empty. In the firmware, Game Mode is one switch in working memory, and while it is on, the code skips the two Windows keys (`E3` and `E7`). There is no list of blocked keys. NGENUITY expects the input report `05 07 xx 01` or `05 07 xx 00` when it changes; where the firmware would send it was not found.
+- **Game Mode settings:** none were found. NGENUITY's function for them is empty. In the firmware, Game Mode is one switch in working memory, and while it is on, the code skips the two Windows keys (`E3` and `E7`). There is no list of blocked keys. Fn+F12 is the built-in shortcut for it. NGENUITY expects the input report `05 07 xx 01` or `05 07 xx 00` when it changes; where the firmware would send it was not found.
 - **Firmware updates:** left out on purpose. A failed update can make the keyboard unusable.
 - **The vendor channel `MI_01&Col04`:** the commands above do not use it.
 

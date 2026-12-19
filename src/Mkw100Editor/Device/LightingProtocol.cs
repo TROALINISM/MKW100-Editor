@@ -11,11 +11,6 @@ namespace Mkw100Editor.Device
         bool Send(byte[] packet);
         /// <summary>The keyboard's last reply, or null if it did not answer.</summary>
         byte[] Receive();
-        /// <summary>
-        /// Hands Windows a report of random bytes, as NGENUITY does before key assignments. Its report number is random too,
-        /// so Windows may refuse it. That is expected.
-        /// </summary>
-        void SendNoise();
     }
 
     /// <summary>

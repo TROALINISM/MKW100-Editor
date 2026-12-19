@@ -83,8 +83,6 @@ namespace Mkw100Editor.Tests
                 return Sent.Count != FailingPacket;
             }
 
-            public void SendNoise() { Sent.Add(new byte[0]); }
-
             public byte[] Receive()
             {
                 if (Silent) return null;

@@ -288,8 +288,25 @@ namespace Mkw100Editor.Device
             public void Begin(int milliseconds)
             {
                 if (!Command(CommandBegin)) throw new KeyboardException(NoAnswer);
-                channel.SendNoise();
+                if (!SendChallenge())
+                {
+                    // The keyboard still waits for the challenge. It takes the first of these for it and the second as the end.
+                    Command(CommandSave);
+                    Command(CommandSave);
+                    throw new KeyboardException(NoAnswer);
+                }
                 pause(milliseconds);
+            }
+
+            // After CommandBegin the keyboard takes one packet of any content as a challenge, and puts its answer in the reply
+            // to the next command. NGENUITY sends random bytes and ignores the answer, and so does this program.
+            private bool SendChallenge()
+            {
+                var challenge = new byte[PacketLength];
+                new Random().NextBytes(challenge);
+                // Never looks like a command, whatever the keyboard expects
+                if (challenge[0] == LightingProtocol.Command) challenge[0] = 0;
+                return channel.Send(challenge);
             }
 
             public void Announce(byte[] packet, int milliseconds)

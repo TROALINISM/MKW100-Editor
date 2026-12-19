@@ -23,6 +23,12 @@ body:
       label: Device version of the keyboard
       description: Hold the pointer over "Keyboard connected" at the top right.
       placeholder: "2102"
+  - type: input
+    id: layout
+    attributes:
+      label: Keyboard layout
+      description: The language or country of the printed keys.
+      placeholder: US
   - type: dropdown
     id: windows
     attributes:

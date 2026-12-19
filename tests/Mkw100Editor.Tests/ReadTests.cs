@@ -139,14 +139,17 @@ namespace Mkw100Editor.Tests
             private byte[] target, source, reply = new byte[64];
             private int packet, left;
             private uint sum;
-            private bool noise;
+            private bool challenge;
 
             public bool Reading { get { return source != null; } }
 
-            public void SendNoise() { noise = false; }
-
             public bool Send(byte[] data)
             {
+                if (challenge)
+                {
+                    challenge = false;
+                    return true;
+                }
                 if (target != null && left > 0)
                 {
                     data.CopyTo(target, packet++ * 64);
@@ -155,7 +158,6 @@ namespace Mkw100Editor.Tests
                 }
                 Commands++;
                 Check.Equal((byte)4, data[0], "start of a command");
-                Check.True(!noise, "noise belongs to this step");
                 Check.True(source == null || (data[1] == 2 && left == 0), "a read is finished before the next command");
                 int count = data[8] | data[9] << 8;
                 reply = new byte[64];
@@ -165,7 +167,7 @@ namespace Mkw100Editor.Tests
                 packet = 0;
                 switch (data[1])
                 {
-                    case 0xAB: noise = true; break;
+                    case 0xAB: challenge = true; break;
                     case 0x08: Begin(ref target, Keys, count, 10); break;
                     case 0x0A: Begin(ref target, Lighting, count, 15); break;
                     case 0x0C: Begin(ref target, Macros, count, 129); break;
