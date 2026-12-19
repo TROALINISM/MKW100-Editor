@@ -2,7 +2,13 @@
 
 [![Build](https://github.com/TROALINISM/MKW100-Editor/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/TROALINISM/MKW100-Editor/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/TROALINISM/MKW100-Editor)](https://github.com/TROALINISM/MKW100-Editor/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/TROALINISM/MKW100-Editor/total?label=downloads)](https://github.com/TROALINISM/MKW100-Editor/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Open issues](https://img.shields.io/github/issues/TROALINISM/MKW100-Editor)](https://github.com/TROALINISM/MKW100-Editor/issues)
+
+![Keyboard: HyperX Alloy MKW100](https://img.shields.io/badge/keyboard-HyperX%20Alloy%20MKW100-E0233A.svg)
+![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4.svg)
+![.NET Framework 4.8](https://img.shields.io/badge/.NET%20Framework-4.8-512BD4.svg)
 
 A lighting and key editor for the **HyperX Alloy MKW100** keyboard on Windows. It talks to the keyboard directly, so you do not need NGENUITY, which no longer supports this keyboard in its current version.
 
