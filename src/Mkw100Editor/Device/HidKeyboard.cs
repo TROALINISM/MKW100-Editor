@@ -6,7 +6,7 @@ using Microsoft.Win32.SafeHandles;
 namespace Mkw100Editor.Device
 {
     /// <summary>The keyboard's USB control channel: interface 0, 65-byte feature reports, report ID 0.</summary>
-    public sealed class HidKeyboard : ILightingChannel, IDisposable
+    public sealed class HidKeyboard : IKeyboardChannel, IDisposable
     {
         private const string ControlPathPart = "vid_03f0&pid_0b8f&mi_00";
         private const int ReportLength = 65;
@@ -106,6 +106,14 @@ namespace Mkw100Editor.Device
             var packet = new byte[ReportLength - 1];
             Array.Copy(report, 1, packet, 0, packet.Length);
             return packet;
+        }
+
+        public void SendNoise()
+        {
+            var report = new byte[ReportLength];
+            new Random().NextBytes(report);
+            if (report[0] == 0) report[0] = 1;
+            NativeMethods.HidD_SetFeature(handle, report, report.Length);
         }
 
         public void Dispose()

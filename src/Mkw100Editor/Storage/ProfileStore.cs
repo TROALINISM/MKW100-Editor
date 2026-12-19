@@ -9,7 +9,7 @@ using Mkw100Editor.Model;
 
 namespace Mkw100Editor.Storage
 {
-    /// <summary>Profiles, the last session and the settings of the program, as JSON files in the user's application data.</summary>
+    /// <summary>Profiles, the last session, the keys and the settings of the program, as JSON files in the user's application data.</summary>
     public sealed class ProfileStore
     {
         private const string Extension = ".json";
@@ -21,12 +21,14 @@ namespace Mkw100Editor.Storage
         private readonly string profilesFolder;
         private readonly string sessionFile;
         private readonly string settingsFile;
+        private readonly string keysFile;
 
         public ProfileStore(string folder)
         {
             profilesFolder = Path.Combine(folder, "profiles");
             sessionFile = Path.Combine(folder, "last.json");
             settingsFile = Path.Combine(folder, "settings.json");
+            keysFile = Path.Combine(folder, "keys.json");
         }
 
         /// <summary>Opens the user's store. The first time, it brings over the data of the old MKW100 Programmer.</summary>
@@ -117,6 +119,22 @@ namespace Mkw100Editor.Storage
         }
 
         public void SaveSession(LightingState state) { Write(sessionFile, ProfileFormat.Serialize(state)); }
+
+        /// <summary>The key setup from the last time, or null if there is none.</summary>
+        public KeySetup LoadKeys()
+        {
+            try
+            {
+                return File.Exists(keysFile) ? KeySetupFormat.Parse(File.ReadAllText(keysFile)) : null;
+            }
+            catch (Exception error)
+            {
+                if (!IsFileError(error)) throw;
+                return null;
+            }
+        }
+
+        public void SaveKeys(KeySetup setup) { Write(keysFile, KeySetupFormat.Serialize(setup)); }
 
         /// <summary>Whether the program looks for updates by itself. It does, unless the user turned it off.</summary>
         public bool LoadAutomaticUpdates()

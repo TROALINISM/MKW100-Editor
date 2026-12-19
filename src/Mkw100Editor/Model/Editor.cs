@@ -3,40 +3,46 @@ using System.Collections.Generic;
 
 namespace Mkw100Editor.Model
 {
-    /// <summary>The lighting being edited, with undo and redo.</summary>
-    public sealed class Editor
+    public interface IEditable<T>
+    {
+        T Clone();
+        bool SameAs(T other);
+    }
+
+    /// <summary>Something being edited, with undo and redo.</summary>
+    public sealed class Editor<T> where T : class, IEditable<T>
     {
         private const int HistoryLimit = 200;
         private static readonly TimeSpan MergeWindow = TimeSpan.FromSeconds(1);
 
-        private readonly LinkedList<LightingState> undo = new LinkedList<LightingState>();
-        private readonly Stack<LightingState> redo = new Stack<LightingState>();
+        private readonly LinkedList<T> undo = new LinkedList<T>();
+        private readonly Stack<T> redo = new Stack<T>();
         private readonly Func<DateTime> now;
         private string lastKey;
         private DateTime lastEdit;
 
-        public Editor(LightingState state) : this(state, () => DateTime.UtcNow) { }
+        public Editor(T state) : this(state, () => DateTime.UtcNow) { }
 
-        public Editor(LightingState state, Func<DateTime> now)
+        public Editor(T state, Func<DateTime> now)
         {
             State = state;
             this.now = now;
         }
 
         /// <summary>Treat as read-only. Use <see cref="Edit"/> to change it.</summary>
-        public LightingState State { get; private set; }
+        public T State { get; private set; }
 
         public bool CanUndo { get { return undo.Count > 0; } }
         public bool CanRedo { get { return redo.Count > 0; } }
 
         public event EventHandler Changed;
 
-        /// <summary>Changes the lighting as one undo step. Returns false if nothing changed.</summary>
+        /// <summary>Makes a change as one undo step. Returns false if nothing changed.</summary>
         /// <param name="change">Receives a copy to modify.</param>
         /// <param name="mergeKey">Quick edits in a row with the same key, such as a slider drag, become one step.</param>
-        public bool Edit(Action<LightingState> change, string mergeKey = null)
+        public bool Edit(Action<T> change, string mergeKey = null)
         {
-            LightingState next = State.Clone();
+            T next = State.Clone();
             change(next);
             if (next.SameAs(State)) return false;
 
@@ -58,7 +64,7 @@ namespace Mkw100Editor.Model
         {
             if (!CanUndo) return;
             redo.Push(State);
-            LightingState previous = undo.Last.Value;
+            T previous = undo.Last.Value;
             undo.RemoveLast();
             lastKey = null;
             Set(previous);
@@ -72,7 +78,7 @@ namespace Mkw100Editor.Model
             Set(redo.Pop());
         }
 
-        private void Set(LightingState state)
+        private void Set(T state)
         {
             State = state;
             EventHandler handler = Changed;

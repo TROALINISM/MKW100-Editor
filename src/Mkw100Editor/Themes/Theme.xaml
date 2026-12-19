@@ -138,7 +138,7 @@
     </Style>
 
     <!-- One choice out of several -->
-    <Style x:Key="Choice" TargetType="RadioButton" BasedOn="{StaticResource BaseButton}">
+    <Style x:Key="Choice" TargetType="ToggleButton" BasedOn="{StaticResource BaseButton}">
         <Setter Property="Padding" Value="0" />
         <Setter Property="Height" Value="34" />
         <Style.Triggers>

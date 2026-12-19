@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 
 [assembly: AssemblyTitle("MKW100 Editor")]
-[assembly: AssemblyDescription("Lighting editor for the HyperX Alloy MKW100 keyboard")]
+[assembly: AssemblyDescription("Lighting and key editor for the HyperX Alloy MKW100 keyboard")]
 [assembly: AssemblyProduct("MKW100 Editor")]
 [assembly: AssemblyCopyright("MIT License")]
 [assembly: AssemblyVersion("1.1.0.0")]

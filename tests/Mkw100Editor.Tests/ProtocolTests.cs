@@ -71,7 +71,7 @@ namespace Mkw100Editor.Tests
             Check.Equal(17, channel.Sent.Count, "packets sent");
         }
 
-        private sealed class FakeChannel : ILightingChannel
+        private sealed class FakeChannel : IKeyboardChannel
         {
             public readonly List<byte[]> Sent = new List<byte[]>();
             public bool Silent;
@@ -82,6 +82,8 @@ namespace Mkw100Editor.Tests
                 Sent.Add(packet);
                 return Sent.Count != FailingPacket;
             }
+
+            public void SendNoise() { Sent.Add(new byte[0]); }
 
             public byte[] Receive()
             {

@@ -5,7 +5,7 @@ using System.Linq;
 namespace Mkw100Editor.Model
 {
     /// <summary>Everything a profile holds: the chosen effect, the settings of every effect and the painted keys.</summary>
-    public sealed class LightingState
+    public sealed class LightingState : IEditable<LightingState>
     {
         public const int MinLevel = 1;
         public const int MaxLevel = 5;

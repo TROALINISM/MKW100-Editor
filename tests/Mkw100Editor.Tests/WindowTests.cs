@@ -26,6 +26,7 @@ namespace Mkw100Editor.Tests
             public volatile string Version = "2102";
             public volatile string Problem;
             public readonly List<LightingState> Written = new List<LightingState>();
+            public readonly List<KeySetup> WrittenKeys = new List<KeySetup>();
             public readonly ManualResetEvent Gate = new ManualResetEvent(true);
 
             public string FindVersion() { return Version; }
@@ -35,6 +36,13 @@ namespace Mkw100Editor.Tests
                 Gate.WaitOne();
                 if (Problem != null) throw new KeyboardException(Problem);
                 lock (Written) Written.Add(state);
+            }
+
+            public void Write(KeySetup setup)
+            {
+                Gate.WaitOne();
+                if (Problem != null) throw new KeyboardException(Problem);
+                lock (WrittenKeys) WrittenKeys.Add(setup);
             }
         }
 
@@ -345,6 +353,23 @@ namespace Mkw100Editor.Tests
             }
         }
 
+        public static void AboutOpensAndCloses()
+        {
+            WithWindow((window, keyboard, store) =>
+            {
+                Choose(window.AboutItem);
+                Pump(() => window.About.IsVisible);
+                Check.Equal("Version 1.0.0", window.AboutVersion.Text, "version");
+                window.RaiseEvent(new System.Windows.Input.KeyEventArgs(
+                    System.Windows.Input.Keyboard.PrimaryDevice, PresentationSource.FromVisual(window), 0, System.Windows.Input.Key.Escape)
+                    { RoutedEvent = UIElement.PreviewKeyDownEvent });
+                Pump(() => !window.About.IsVisible);
+                Choose(window.AboutItem);
+                Click(window.CloseAboutButton);
+                Pump(() => !window.About.IsVisible);
+            });
+        }
+
         public static void AutomaticChecksCanBeTurnedOff()
         {
             FakeReleases releases = FakeReleases.WithThisProgram();
@@ -376,6 +401,177 @@ namespace Mkw100Editor.Tests
                 Check.True(store.LoadAutomaticUpdates(), "choice is remembered");
                 Pump(() => window.CheckItem.IsEnabled);
                 Check.Equal(4, releases.Checks, "turning it on checks right away");
+            });
+        }
+
+        private static void Press(MainWindow window, params byte[] keys)
+        {
+            int time = 1000;
+            foreach (byte key in keys) window.Keys.Hear(key, true, time += 40);
+            foreach (byte key in keys.Reverse()) window.Keys.Hear(key, false, time += 60);
+        }
+
+        public static void KeysGetNewJobs()
+        {
+            WithWindow((window, keyboard, store) =>
+            {
+                Click(window.KeysMode);
+                Check.True(window.Keys.IsVisible && !window.Effects.IsVisible && !window.EffectSettings.IsVisible, "keys replace the effects");
+                Check.True(!window.Keys.Kinds.IsEnabled, "no key is chosen yet");
+
+                window.Keys.Selected = 113;
+                Choose(window.Keys.Kinds, KeyActionKind.Key);
+                Check.True(window.KeyAssignments.IsNormal, "opening a tab changes nothing");
+                Click(window.Keys.CaptureButton);
+                Check.True(window.Keys.IsListening, "listening");
+                window.Keys.Hear(0xE0, true, 0);
+                window.Keys.Hear(0x06, true, 0);
+                Check.True(!window.Keys.IsListening, "done after one key");
+                Check.True(window.KeyAssignments.Actions[113].SameAs(KeyAction.ForKey(KeyModifiers.LeftCtrl, 6)), "Ctrl+C");
+                Check.Equal("Ctrl\nC", window.Board.KeyLabels[113], "label on the picture");
+
+                // Only a modifier
+                Click(window.Keys.CaptureButton);
+                window.Keys.Hear(0xE1, true, 0);
+                window.Keys.Hear(0xE1, false, 0);
+                Check.True(window.KeyAssignments.Actions[113].SameAs(KeyAction.ForKey(KeyModifiers.LeftShift, 0)), "Shift");
+
+                ToggleButton shift = window.Keys.Modifiers.Children.OfType<ToggleButton>().ElementAt(1);
+                Check.True(shift.IsChecked == true, "Shift is on");
+                shift.IsChecked = false;
+                Click(shift);
+                Check.True(window.KeyAssignments.IsNormal, "nothing left");
+                Pump(() => true);
+                Check.True(window.Keys.KeyChoice.IsVisible, "the tab stays");
+
+                Click(window.Keys.Shortcuts.Children.OfType<RadioButton>().ElementAt(1));
+                Choose(window.Keys.Kinds, KeyActionKind.Media);
+                Click(window.Keys.MediaButtons.Children.OfType<RadioButton>().First());
+                Check.Equal(KeyActionKind.Media, window.KeyAssignments.Actions[113].Kind, "media");
+                Click(window.UndoButton);
+                Check.True(window.KeyAssignments.Actions[113].SameAs(KeyAction.ForKey(KeyModifiers.LeftCtrl, 0x19)), "undo");
+                Choose(window.Keys.Kinds, KeyActionKind.Off);
+                Check.Equal("Off", window.Board.KeyLabels[113], "off");
+                Choose(window.Keys.Kinds, KeyActionKind.Normal);
+                Check.True(window.KeyAssignments.IsNormal && window.Board.KeyLabels.Count == 0, "normal");
+
+                Click(window.LightingMode);
+                Check.True(window.Board.KeyLabels == null && window.Effects.IsVisible && !window.Keys.IsVisible, "lighting again");
+                Check.True(!window.UndoButton.IsEnabled, "each side has its own history");
+            });
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+        private static extern bool PostMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
+
+        public static void RealKeyMessagesAreHeard()
+        {
+            WithWindow((window, keyboard, store) =>
+            {
+                IntPtr handle = new System.Windows.Interop.WindowInteropHelper(window).Handle;
+                // A key message as Windows sends it: the scan code is in bits 16 to 23, bit 24 marks an extended key
+                Action<int, int, long> post = (message, key, details) => PostMessage(handle, message, new IntPtr(key), new IntPtr(details | 1));
+                Click(window.KeysMode);
+                window.Keys.Selected = 113;
+                Choose(window.Keys.Kinds, KeyActionKind.Key);
+
+                // Alt+F4 must be recorded, not close the window
+                Click(window.Keys.CaptureButton);
+                post(0x0104, 0x12, 0x38 << 16 | 1 << 29);
+                post(0x0104, 0x73, 0x3E << 16 | 1 << 29);
+                Pump(() => !window.Keys.IsListening);
+                Check.True(window.KeyAssignments.Actions[113].SameAs(KeyAction.ForKey(KeyModifiers.LeftAlt, 0x3D)), "Alt+F4");
+                Check.True(window.IsVisible, "window stays open");
+
+                // Windows only reports the release of Print Screen
+                Click(window.Keys.CaptureButton);
+                post(0x0101, 0x2C, 0x37 << 16 | 1 << 24 | 3L << 30);
+                Pump(() => !window.Keys.IsListening);
+                Check.True(window.KeyAssignments.Actions[113].SameAs(KeyAction.ForKey(KeyModifiers.None, 0x46)), "Print Screen");
+            });
+        }
+
+        public static void MacrosAreRecordedAndEdited()
+        {
+            WithWindow((window, keyboard, store) =>
+            {
+                Click(window.KeysMode);
+                window.Keys.Selected = 115;
+                Choose(window.Keys.Kinds, KeyActionKind.Macro);
+                Check.True(!window.Keys.MacroEditor.IsVisible, "no macro yet");
+                Click(window.Keys.NewMacroButton);
+                Pump(() => true);
+                Check.Equal("Macro 1", window.Keys.MacroName.Text, "name");
+                Check.True(window.Keys.MacroEditor.IsVisible, "editor");
+
+                Click(window.Keys.RecordButton);
+                window.Keys.Hear(0x28, false, 990);
+                Press(window, 0xE1, 0x04);
+                Click(window.Keys.RecordButton);
+                Func<Macro> macro = () => window.KeyAssignments.Macros[0];
+                Check.Equal("40,60,60,100", string.Join(",", macro().Events.Select(e => e.Delay)), "recorded delays");
+                Check.Equal(4, window.Keys.Steps.Children.Count, "steps shown");
+
+                // A click goes after the selected step
+                Click((RadioButton)window.Keys.Steps.Children[1]);
+                Choose((MenuItem)window.Keys.ClickMenu.Items[0]);
+                Check.Equal("Key,Key,Button,Button,Key,Key", string.Join(",", macro().Events.Select(e => e.Kind)), "with a click");
+
+                var step = (RadioButton)window.Keys.Steps.Children[1];
+                window.Keys.Delay.Text = "250";
+                window.Keys.Delay.RaiseEvent(new System.Windows.Input.KeyEventArgs(
+                    System.Windows.Input.Keyboard.PrimaryDevice, PresentationSource.FromVisual(window), 0, System.Windows.Input.Key.Enter)
+                    { RoutedEvent = UIElement.KeyDownEvent });
+                Check.Equal(250, macro().Events[1].Delay, "delay");
+                Check.True(step == window.Keys.Steps.Children[1], "a click on a step survives a new delay");
+                window.Keys.Delay.Text = "30";
+                Click(window.Keys.SameDelayButton);
+                Check.True(macro().Events.All(e => e.Delay == 30), "same delay");
+                Click(window.Keys.RemoveButton);
+                Check.Equal(4, macro().Events.Count, "a step leaves with its partner");
+
+                window.Keys.MacroName.Text = "Greeting long";
+                Check.Equal("Greetin…", window.Board.KeyLabels[115], "label on the picture");
+                Choose(window.Keys.Modes, MacroMode.Repeat);
+                Check.Equal(MacroMode.Repeat, window.KeyAssignments.Actions[115].Mode, "mode");
+
+                Click(window.Keys.DeleteMacroButton);
+                Pump(() => true);
+                Check.True(window.KeyAssignments.IsNormal && window.KeyAssignments.Macros.Count == 0, "deleted");
+                Check.True(!window.Keys.MacroEditor.IsVisible && window.Keys.MacroChoice.IsVisible, "the tab stays");
+                Click(window.UndoButton);
+                Check.Equal(1, window.KeyAssignments.Macros.Count, "undo brings it back");
+            });
+        }
+
+        public static void ApplySendsOnlyWhatIsShown()
+        {
+            WithWindow(new FakeReleases(), null, s => { var old = new KeySetup(); old.Actions[1] = KeyAction.Off; s.SaveKeys(old); }, (window, keyboard, store) =>
+            {
+                Check.Equal(KeyActionKind.Off, window.KeyAssignments.Actions[1].Kind, "remembered from last time");
+                Click(window.ApplyButton);
+                Pump(() => window.ApplyButton.IsEnabled);
+                Check.Equal(0, keyboard.WrittenKeys.Count, "the lighting side never sends keys");
+
+                Click(window.KeysMode);
+                Check.True(window.Status.Text.StartsWith("Not on the keyboard yet", StringComparison.Ordinal), window.Status.Text);
+                Click(window.ApplyButton);
+                Pump(() => window.ApplyButton.IsEnabled);
+                Check.Equal(1, keyboard.WrittenKeys.Count, "key transfers");
+                Check.Equal(1, keyboard.Written.Count, "lighting transfers");
+                Check.True(window.Status.Text.StartsWith("The keyboard has these keys", StringComparison.Ordinal), window.Status.Text);
+
+                Choose(window.RestoreItem);
+                Pump(() => window.ApplyButton.IsEnabled);
+                Check.True(keyboard.WrittenKeys.Count == 2 && keyboard.WrittenKeys[1].IsNormal, "reset sends an empty setup");
+
+                keyboard.Problem = "Broken cable.";
+                Click(window.ApplyButton);
+                Pump(() => window.ApplyButton.IsEnabled);
+                Check.Equal("Broken cable.", window.Status.Text, "problem");
+                window.Close();
+                Check.True(store.LoadKeys().IsNormal, "saved on closing");
             });
         }
 
@@ -437,10 +633,64 @@ namespace Mkw100Editor.Tests
                 Choose(window.CheckItem);
                 Pump(() => window.CheckItem.IsEnabled);
                 Save(window.Root, "update-small");
+                Choose(window.AboutItem);
+                Save(window.Root, "about-small");
+                Click(window.CloseAboutButton);
                 window.Width = 1900;
                 window.Height = 1040;
                 Pump(() => true);
                 Save(window.Root, "paint-large");
+            });
+        }
+
+        public static void KeyScreenshots()
+        {
+            if (Program.ScreenshotFolder == null) return;
+            WithWindow((window, keyboard, store) =>
+            {
+                Click(window.KeysMode);
+                Save(window.Root, "keys-none");
+                Action<int, KeyActionKind, Panel, int> give = (key, kind, panel, choice) =>
+                {
+                    window.Keys.Selected = key;
+                    Choose(window.Keys.Kinds, kind);
+                    Click(panel.Children.OfType<RadioButton>().ElementAt(choice));
+                };
+                give(112, KeyActionKind.Media, window.Keys.MediaButtons, 0);
+                give(113, KeyActionKind.Media, window.Keys.MediaButtons, 1);
+                give(115, KeyActionKind.Media, window.Keys.MediaButtons, 3);
+                window.Board.SelectedKey = 115;
+                Save(window.Root, "keys-media");
+                give(116, KeyActionKind.Mouse, window.Keys.MouseButtons, 4);
+                window.Board.SelectedKey = 116;
+                Save(window.Root, "keys-mouse");
+                window.Keys.Selected = 92;
+                Choose(window.Keys.Kinds, KeyActionKind.Off);
+                Save(window.Root, "keys-off");
+                give(55, KeyActionKind.Key, window.Keys.Shortcuts, 7);
+                window.Board.SelectedKey = 55;
+                Save(window.Root, "keys-key");
+                window.Keys.Selected = 2;
+                window.Board.SelectedKey = 2;
+                Choose(window.Keys.Kinds, KeyActionKind.Macro);
+                Save(window.Root, "keys-macro-none");
+                Click(window.Keys.NewMacroButton);
+                window.Keys.MacroName.Text = "Hello";
+                Click(window.Keys.RecordButton);
+                Press(window, 0xE1, 0x0B);
+                Save(window.Root, "keys-recording");
+                foreach (byte key in new byte[] { 0x08, 0x0F, 0x0F, 0x12, 0x28 }) Press(window, key);
+                Click(window.Keys.RecordButton);
+                Choose((MenuItem)window.Keys.ClickMenu.Items[0]);
+                Click((RadioButton)window.Keys.Steps.Children[2]);
+                Save(window.Root, "keys-macro");
+                window.Width = window.MinWidth;
+                window.Height = window.MinHeight;
+                Pump(() => true);
+                Save(window.Root, "keys-macro-small");
+                window.Keys.Selected = 55;
+                window.Board.SelectedKey = 55;
+                Save(window.Root, "keys-key-small");
             });
         }
 

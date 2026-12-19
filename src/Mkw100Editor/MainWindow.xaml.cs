@@ -30,7 +30,8 @@ namespace Mkw100Editor
         private readonly ProfileStore store;
         private readonly IKeyboardLink keyboard;
         private readonly Updater updater;
-        private readonly Editor editor;
+        private readonly Editor<LightingState> editor;
+        private readonly Editor<KeySetup> keyEditor;
         private readonly PaintBrush brush = new PaintBrush();
         private readonly Dictionary<EffectId, Border> effectIcons = new Dictionary<EffectId, Border>();
         private readonly DispatcherTimer autosave;
@@ -42,6 +43,8 @@ namespace Mkw100Editor
         private string profile;             // open profile, or null
         private LightingState profileState; // what the profile file holds
         private LightingState applied;      // what this program last stored in the keyboard
+        private KeySetup appliedKeys;
+        private bool keysUnsaved;
         private bool connected;
         private bool busy;                  // a transfer is running
         private bool closeWhenDone;
@@ -55,7 +58,8 @@ namespace Mkw100Editor
             this.store = store;
             this.keyboard = keyboard;
             this.updater = updater;
-            editor = new Editor(store.LoadSession() ?? new LightingState());
+            editor = new Editor<LightingState>(store.LoadSession() ?? new LightingState());
+            keyEditor = new Editor<KeySetup>(store.LoadKeys() ?? new KeySetup());
 
             refreshing = true;
             InitializeComponent();
@@ -67,7 +71,12 @@ namespace Mkw100Editor
             BuildEffects();
             BuildFills();
             BuildGroups();
-            VersionItem.Header = "Version " + updater.CurrentName;
+            AboutVersion.Text = "Version " + updater.CurrentName;
+            // The icon file holds several sizes, and an image would take a small one by itself
+            AboutLogo.Source = System.Windows.Media.Imaging.BitmapDecoder.Create(
+                new Uri("pack://application:,,,/MKW100 Editor;component/Assets/app.ico"),
+                System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad)
+                .Frames.OrderByDescending(frame => frame.PixelWidth).First();
             AutomaticItem.IsChecked = store.LoadAutomaticUpdates();
 
             Board.Brush = brush;
@@ -99,7 +108,19 @@ namespace Mkw100Editor
                 ShowSync();
             };
 
+            Keys.Editor = keyEditor;
+            Board.KeyClicked += SelectKey;
+            keyEditor.Changed += delegate
+            {
+                keysUnsaved = true;
+                autosave.Stop();
+                autosave.Start();
+                ShowMode();
+                ShowSync();
+            };
+
             StateChanged += delegate { FitMaximized(); };
+            Deactivated += delegate { Keys.StopListening(); };
             ShowState();
             ShowSync();
             CheckDevice();
@@ -108,6 +129,9 @@ namespace Mkw100Editor
 
         /// <summary>The lighting being edited.</summary>
         public LightingState Lighting { get { return editor.State; } }
+
+        /// <summary>The key setup being edited.</summary>
+        public KeySetup KeyAssignments { get { return keyEditor.State; } }
 
         /// <summary>A new version is in place and has to be started when this one has closed.</summary>
         public bool RestartAfterClose { get; private set; }
@@ -204,6 +228,65 @@ namespace Mkw100Editor
             Groups.Children.Add(button);
         }
 
+        // ---- Lighting or keys ----
+
+        private bool EditingKeys { get { return KeysMode.IsChecked == true; } }
+
+        private void OnMode(object sender, RoutedEventArgs e)
+        {
+            if (refreshing) return;
+            Keys.StopListening();
+            ShowMode();
+            ShowSync();
+        }
+
+        private void SelectKey(int index)
+        {
+            Keys.Selected = index;
+            Board.SelectedKey = index;
+        }
+
+        private void ShowMode()
+        {
+            bool keys = EditingKeys;
+            Keys.Visibility = Visible(keys);
+            Effects.Visibility = EffectSettings.Visibility = ProfileButton.Visibility = Visible(!keys);
+            RestoreItem.Header = keys ? "Reset all keys" : "Restore factory lighting";
+            if (!keys)
+            {
+                Board.KeyLabels = null;
+                ShowState();
+                return;
+            }
+
+            KeySetup setup = keyEditor.State;
+            Board.KeyLabels = Enumerable.Range(0, setup.Actions.Length)
+                .Where(i => setup.Actions[i].Kind != KeyActionKind.Normal)
+                .ToDictionary(i => i, i => KeyNames.Label(setup.Actions[i], setup));
+            BoardHint.Text = "Click a key, then choose what it does. Red keys do something else than usual.";
+            ShowHistory();
+        }
+
+        private void ShowHistory()
+        {
+            UndoButton.IsEnabled = EditingKeys ? keyEditor.CanUndo : editor.CanUndo;
+            RedoButton.IsEnabled = EditingKeys ? keyEditor.CanRedo : editor.CanRedo;
+        }
+
+        private void Undo()
+        {
+            Keys.StopListening();
+            if (EditingKeys) keyEditor.Undo();
+            else editor.Undo();
+        }
+
+        private void Redo()
+        {
+            Keys.StopListening();
+            if (EditingKeys) keyEditor.Redo();
+            else editor.Redo();
+        }
+
         // ---- Showing the lighting ----
 
         private void ShowState()
@@ -238,8 +321,7 @@ namespace Mkw100Editor
             Shapes.Visibility = brush.HasShape ? Visibility.Visible : Visibility.Hidden;
             ShowColors();
 
-            UndoButton.IsEnabled = editor.CanUndo;
-            RedoButton.IsEnabled = editor.CanRedo;
+            ShowHistory();
             refreshing = false;
         }
 
@@ -408,8 +490,8 @@ namespace Mkw100Editor
             }
         }
 
-        private void OnUndo(object sender, RoutedEventArgs e) { editor.Undo(); }
-        private void OnRedo(object sender, RoutedEventArgs e) { editor.Redo(); }
+        private void OnUndo(object sender, RoutedEventArgs e) { Undo(); }
+        private void OnRedo(object sender, RoutedEventArgs e) { Redo(); }
 
         // ---- Keyboard connection ----
 
@@ -426,7 +508,11 @@ namespace Mkw100Editor
             DevicePanel.ToolTip = connected
                 ? "HyperX Alloy MKW100" + (version.Length > 0 ? ", device version " + version : "")
                 : "Plug in the HyperX Alloy MKW100. The editor finds it by itself.";
-            if (was && !connected) applied = null;
+            if (was && !connected)
+            {
+                applied = null;
+                appliedKeys = null;
+            }
             if (!busy) ShowSync();
         }
 
@@ -453,21 +539,33 @@ namespace Mkw100Editor
         private async void Apply()
         {
             if (busy || !connected) return;
+            Keys.StopListening();
             busy = true;
             ApplyButton.IsEnabled = false;
             ApplyButton.Content = "Applying\u2026";
-            Say("Storing the lighting in the keyboard.", Tone.Info);
+            bool keys = EditingKeys;
+            Say(keys ? "Storing the keys in the keyboard. Do not type until it is done." : "Storing the lighting in the keyboard.", Tone.Info);
 
             LightingState sent = editor.State;
+            KeySetup sentKeys = keyEditor.State;
             string problem = null;
             try
             {
-                await Task.Run(() => keyboard.Write(sent));
-                applied = sent;
+                if (keys)
+                {
+                    await Task.Run(() => keyboard.Write(sentKeys));
+                    appliedKeys = sentKeys;
+                }
+                else
+                {
+                    await Task.Run(() => keyboard.Write(sent));
+                    applied = sent;
+                }
             }
             catch (KeyboardException error)
             {
-                applied = null;
+                if (keys) appliedKeys = null;
+                else applied = null;
                 problem = error.Message;
             }
             finally
@@ -488,6 +586,13 @@ namespace Mkw100Editor
             ApplyButton.IsEnabled = connected;
             ApplyButton.Content = "Apply to keyboard";
 
+            if (EditingKeys)
+            {
+                if (!connected) Say("Keyboard not connected. You can still edit the keys.", Tone.Info);
+                else if (keyEditor.State.SameAs(appliedKeys)) Say("The keyboard has these keys. It keeps them when you close the editor or unplug it.", Tone.Good);
+                else Say("Not on the keyboard yet. Applying replaces all key assignments and macros in the keyboard.", Tone.Info);
+                return;
+            }
             if (!connected) Say("Keyboard not connected. You can still edit and save profiles.", Tone.Info);
             else if (editor.State.SameAs(applied)) Say("The keyboard has this lighting. It keeps it when you close the editor or unplug it.", Tone.Good);
             else Say("Your changes are not on the keyboard yet.", Tone.Info);
@@ -671,6 +776,12 @@ namespace Mkw100Editor
         {
             autosave.Stop();
             TryFiles("Could not remember your lighting for next time", () => store.SaveSession(editor.State));
+            if (!keysUnsaved) return;
+            TryFiles("Could not remember your keys for next time", () =>
+            {
+                store.SaveKeys(keyEditor.State);
+                keysUnsaved = false;
+            });
         }
 
         // ---- Updates ----
@@ -763,6 +874,14 @@ namespace Mkw100Editor
 
         private void OnRestoreFactory(object sender, RoutedEventArgs e)
         {
+            if (EditingKeys)
+            {
+                // The macros stay in the list
+                Keys.StopListening();
+                keyEditor.Edit(s => s.ResetKeys());
+                if (connected) Apply();
+                return;
+            }
             // The painted keys stay, they do not affect the factory lighting
             editor.Edit(s =>
             {
@@ -775,6 +894,19 @@ namespace Mkw100Editor
 
         private void OnOpenFolder(object sender, RoutedEventArgs e) { Launch(store.PrepareFolder); }
         private void OnProjectPage(object sender, RoutedEventArgs e) { Launch(() => ProjectPage); }
+        private void OnLicense(object sender, RoutedEventArgs e) { Launch(() => ProjectPage + "/blob/main/LICENSE"); }
+
+        private void OnAbout(object sender, RoutedEventArgs e)
+        {
+            Keys.StopListening();
+            About.Visibility = Visibility.Visible;
+            CloseAboutButton.Focus();
+        }
+
+        private void OnCloseAbout(object sender, RoutedEventArgs e)
+        {
+            About.Visibility = Visibility.Collapsed;
+        }
 
         private void Launch(Func<string> target)
         {
@@ -797,20 +929,29 @@ namespace Mkw100Editor
         {
             base.OnPreviewKeyDown(e);
             ModifierKeys modifiers = Keyboard.Modifiers;
+            if (About.Visibility == Visibility.Visible)
+            {
+                // Nothing behind the page reacts to shortcuts
+                if (e.Key == Key.Escape) OnCloseAbout(this, e);
+                e.Handled = e.Key == Key.Escape || modifiers == ModifierKeys.Control;
+                return;
+            }
             bool typing = Keyboard.FocusedElement is TextBox;
 
             if (e.Key == Key.Escape && Board.CancelStroke()) e.Handled = true;
             else if (modifiers == ModifierKeys.Control && e.Key == Key.Enter) { Apply(); e.Handled = true; }
             else if (modifiers == ModifierKeys.Control && e.Key == Key.S)
             {
-                if (profile != null) SaveProfile(profile);
+                // The keys save themselves
+                if (EditingKeys) SaveSession();
+                else if (profile != null) SaveProfile(profile);
                 else OpenProfiles();
                 e.Handled = true;
             }
             else if (typing) return;
-            else if (modifiers == ModifierKeys.Control && e.Key == Key.Z) { editor.Undo(); e.Handled = true; }
+            else if (modifiers == ModifierKeys.Control && e.Key == Key.Z) { Undo(); e.Handled = true; }
             else if ((modifiers == ModifierKeys.Control && e.Key == Key.Y)
-                || (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.Z)) { editor.Redo(); e.Handled = true; }
+                || (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.Z)) { Redo(); e.Handled = true; }
         }
 
         // A click outside a text box ends typing, so that the shortcuts work again
@@ -849,6 +990,7 @@ namespace Mkw100Editor
         protected override void OnClosed(EventArgs e)
         {
             closed = true;
+            Keys.StopListening();
             deviceCheck.Stop();
             updateCheck.Stop();
             SaveSession();

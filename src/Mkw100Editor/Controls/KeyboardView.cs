@@ -11,7 +11,8 @@ namespace Mkw100Editor.Controls
 {
     /// <summary>
     /// Draws the keyboard with its lighting, and paints keys with the mouse: drag to paint, Shift+drag for a box,
-    /// right button to turn keys off, Alt+click to pick up a color.
+    /// right button to turn keys off, Alt+click to pick up a color. With <see cref="KeyLabels"/> it shows what
+    /// the keys do instead, and a click chooses a key.
     /// </summary>
     public sealed class KeyboardView : FrameworkElement
     {
@@ -31,6 +32,7 @@ namespace Mkw100Editor.Controls
         private static readonly Pen BoxPen = FrozenPen(Colors.White, 1);
         private static readonly Pen HoverPen = FrozenPen(Colors.White, 2);
         private static readonly Color OffKey = Hex(0x262A31);
+        private static readonly Rgb ChangedKey = new Rgb(0xA0, 0x24, 0x38);
         private static readonly Typeface LegendFace = new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
 
         private readonly Stopwatch clock = Stopwatch.StartNew();
@@ -42,6 +44,8 @@ namespace Mkw100Editor.Controls
 
         private LightingState state = new LightingState();
         private Led hover;
+        private IDictionary<int, string> keyLabels;
+        private int selectedKey = -1;
 
         // The stroke in progress. The lighting itself changes only when it ends.
         private enum StrokeKind { None, Paint, TurnOff }
@@ -79,6 +83,33 @@ namespace Mkw100Editor.Controls
             }
         }
 
+        /// <summary>New labels of the keys that do something else than usual, or null to show the lighting.</summary>
+        public IDictionary<int, string> KeyLabels
+        {
+            get { return keyLabels; }
+            set
+            {
+                keyLabels = value;
+                CancelStroke();
+                UpdateAnimation();
+                UpdateHover(null);
+                InvalidateVisual();
+            }
+        }
+
+        /// <summary>Position of the chosen key, or -1.</summary>
+        public int SelectedKey
+        {
+            get { return selectedKey; }
+            set
+            {
+                selectedKey = value;
+                InvalidateVisual();
+            }
+        }
+
+        /// <summary>The user clicked a key while the picture shows what the keys do.</summary>
+        public event Action<int> KeyClicked;
         /// <summary>The user finished painting. Holds the new color table.</summary>
         public event Action<Rgb[]> Painted;
         /// <summary>The user picked up the color of a key.</summary>
@@ -86,7 +117,7 @@ namespace Mkw100Editor.Controls
         /// <summary>The user clicked a key while an effect is active, so it cannot be painted.</summary>
         public event Action PaintRefused;
 
-        private bool CanPaint { get { return state.Effect == EffectId.Paint; } }
+        private bool CanPaint { get { return keyLabels == null && state.Effect == EffectId.Paint; } }
 
         // ---- Geometry ----
 
@@ -144,7 +175,7 @@ namespace Mkw100Editor.Controls
 
         private void UpdateAnimation()
         {
-            if (IsLoaded && IsVisible && EffectPreview.IsAnimated(state.Effect)) StartAnimation();
+            if (IsLoaded && IsVisible && keyLabels == null && EffectPreview.IsAnimated(state.Effect)) StartAnimation();
             else StopAnimation();
         }
 
@@ -194,6 +225,11 @@ namespace Mkw100Editor.Controls
             DrawWell(dc, new Rect(18.5, 1.25, 4, 5));
 
             PrepareLegends(unit);
+            if (keyLabels != null)
+            {
+                DrawKeyActions(dc, unit);
+                return;
+            }
             LightingState shown = state;
             if (strokeKeys != null)
             {
@@ -219,6 +255,22 @@ namespace Mkw100Editor.Controls
                 dc.DrawRoundedRectangle(null, HoverPen, rect, unit * 0.11, unit * 0.11);
             }
             if (stroke != StrokeKind.None && boxed) dc.DrawRectangle(BoxBrush, BoxPen, ToPixels(new Rect(strokeStart, strokeLast)));
+        }
+
+        private void DrawKeyActions(DrawingContext dc, double unit)
+        {
+            foreach (Led led in KeyLayout.Leds)
+            {
+                string label;
+                if (led.Group == KeyGroup.LightBar) DrawBarLed(dc, led, Rgb.Black);
+                else if (keyLabels.TryGetValue(led.Index, out label)) DrawKey(dc, led, ChangedKey, unit, NewLegend(label, led, unit));
+                else DrawKey(dc, led, Rgb.Black, unit);
+            }
+            Led selected = KeyLayout.Find(selectedKey);
+            foreach (Led led in new[] { selected, hover })
+            {
+                if (led != null) dc.DrawRoundedRectangle(null, led == selected ? HoverPen : BoxPen, KeyRect(led, unit), unit * 0.11, unit * 0.11);
+            }
         }
 
         private void DrawWell(DrawingContext dc, Rect keys)
@@ -265,7 +317,7 @@ namespace Mkw100Editor.Controls
             dc.DrawRectangle(Frozen(new SolidColorBrush(color.IsBlack ? OffKey : ToColor(color))), null, rect);
         }
 
-        private void DrawKey(DrawingContext dc, Led led, Rgb rgb, double unit)
+        private void DrawKey(DrawingContext dc, Led led, Rgb rgb, double unit, FormattedText legend = null)
         {
             // Dim colors fade into the look of an unlit key instead of turning into black holes
             double light = Math.Max(rgb.R, Math.Max(rgb.G, rgb.B)) / 255.0;
@@ -280,8 +332,7 @@ namespace Mkw100Editor.Controls
             var cap = new Rect(rect.X + unit * 0.06, rect.Y + unit * 0.025, rect.Width - unit * 0.12, rect.Height - unit * 0.13);
             dc.DrawRoundedRectangle(Frozen(new LinearGradientBrush(face, Shade(face, 0.86), 90)), null, cap, radius * 0.85, radius * 0.85);
 
-            FormattedText legend;
-            if (!legends.TryGetValue(led.Index, out legend)) return;
+            if (legend == null && !legends.TryGetValue(led.Index, out legend)) return;
             double luma = (0.299 * face.R + 0.587 * face.G + 0.114 * face.B) / 255;
             legend.SetForegroundBrush(light < 0.15 ? OffLegend : luma > 0.5 ? DarkLegend : LightLegend);
             dc.DrawText(legend, new Point(cap.X + (cap.Width - legend.Width) / 2, cap.Y + (cap.Height - legend.Height) / 2));
@@ -298,12 +349,23 @@ namespace Mkw100Editor.Controls
             foreach (Led led in KeyLayout.Leds)
             {
                 if (led.Label.Length == 0) continue;
-                double size = unit * (led.Label.Length == 1 ? 0.34 : led.Label.Length <= 3 ? 0.27 : 0.235);
-                var text = new FormattedText(led.Label, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, LegendFace, size, OffLegend, dpi);
-                double room = (led.Bounds.Width - 0.24) * unit;
-                if (text.Width > room) text.SetFontSize(size * room / text.Width);
-                legends[led.Index] = text;
+                legends[led.Index] = NewLegend(led.Label, led, unit);
             }
+        }
+
+        private FormattedText NewLegend(string label, Led led, double unit)
+        {
+            double size = unit * (label.Length == 1 ? 0.34 : label.Length <= 3 ? 0.27 : 0.235);
+            var text = new FormattedText(label, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, LegendFace, size, OffLegend, legendDpi);
+            double room = (led.Bounds.Width - 0.24) * unit;
+            if (text.Width > room) text.SetFontSize(size * room / text.Width);
+            if (label.IndexOf('\n') >= 0)
+            {
+                // Centers the lines below each other
+                text.MaxTextWidth = text.Width + 1;
+                text.TextAlignment = TextAlignment.Center;
+            }
+            return text;
         }
 
         // ---- Painting ----
@@ -321,6 +383,11 @@ namespace Mkw100Editor.Controls
             Led led = HitTest(point);
             e.Handled = true;
 
+            if (keyLabels != null)
+            {
+                if (left && KeySetup.CanAssign(led) && KeyClicked != null) KeyClicked(led.Index);
+                return;
+            }
             if (!CanPaint)
             {
                 if (led != null && PaintRefused != null) PaintRefused();
@@ -341,7 +408,11 @@ namespace Mkw100Editor.Controls
             base.OnMouseMove(e);
             Point point = ToKeys(e.GetPosition(this));
             if (stroke != StrokeKind.None) ContinueStroke(point);
-            else UpdateHover(CanPaint ? HitTest(point) : null);
+            else
+            {
+                Led led = HitTest(point);
+                UpdateHover(CanPaint || (keyLabels != null && KeySetup.CanAssign(led)) ? led : null);
+            }
         }
 
         protected override void OnMouseUp(MouseButtonEventArgs e)
@@ -437,7 +508,7 @@ namespace Mkw100Editor.Controls
 
         private void UpdateHover(Led led)
         {
-            Cursor = CanPaint ? Cursors.Cross : null;
+            Cursor = CanPaint ? Cursors.Cross : led != null ? Cursors.Hand : null;
             if (led == hover) return;
             hover = led;
             InvalidateVisual();

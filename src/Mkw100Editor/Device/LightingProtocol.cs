@@ -6,11 +6,16 @@ using Mkw100Editor.Model;
 namespace Mkw100Editor.Device
 {
     /// <summary>Moves 64-byte packets to and from the keyboard.</summary>
-    public interface ILightingChannel
+    public interface IKeyboardChannel
     {
         bool Send(byte[] packet);
         /// <summary>The keyboard's last reply, or null if it did not answer.</summary>
         byte[] Receive();
+        /// <summary>
+        /// Hands Windows a report of random bytes, as NGENUITY does before key assignments. Its report number is random too,
+        /// so Windows may refuse it. That is expected.
+        /// </summary>
+        void SendNoise();
     }
 
     /// <summary>
@@ -19,9 +24,9 @@ namespace Mkw100Editor.Device
     /// </summary>
     public static class LightingProtocol
     {
-        private const int PacketLength = 64;
+        internal const int PacketLength = 64;
         private const int EntriesPerPacket = 16;
-        private const byte Command = 0x04;
+        internal const byte Command = 0x04;
         private const byte CommandStart = 0x0A;
         private const byte CommandSave = 0x02;
 
@@ -92,7 +97,7 @@ namespace Mkw100Editor.Device
             return packet;
         }
 
-        private static byte[] NewPacket(params byte[] head)
+        internal static byte[] NewPacket(params byte[] head)
         {
             var packet = new byte[PacketLength];
             head.CopyTo(packet, 0);
@@ -108,12 +113,12 @@ namespace Mkw100Editor.Device
 
         /// <summary>Sends the lighting. Takes about a third of a second.</summary>
         /// <exception cref="KeyboardException">The keyboard refused the transfer or did not confirm it.</exception>
-        public static void Write(ILightingChannel channel, LightingState state)
+        public static void Write(IKeyboardChannel channel, LightingState state)
         {
             Write(channel, state, Thread.Sleep);
         }
 
-        public static void Write(ILightingChannel channel, LightingState state, Action<int> pause)
+        public static void Write(IKeyboardChannel channel, LightingState state, Action<int> pause)
         {
             IList<byte[]> packets = BuildPackets(state);
 
@@ -131,14 +136,14 @@ namespace Mkw100Editor.Device
                 throw new KeyboardException("The transfer was interrupted. Try again. If the keyboard stops typing, unplug it and plug it in again.");
         }
 
-        private static bool Send(ILightingChannel channel, byte[] packet, Action<int> pause)
+        private static bool Send(IKeyboardChannel channel, byte[] packet, Action<int> pause)
         {
             bool ok = channel.Send(packet);
             pause(16);
             return ok;
         }
 
-        private static bool Confirmed(ILightingChannel channel, byte command)
+        internal static bool Confirmed(IKeyboardChannel channel, byte command)
         {
             byte[] reply = channel.Receive();
             return reply != null && reply[0] == Command && reply[1] == command && reply[3] == 0x01;

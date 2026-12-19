@@ -24,9 +24,14 @@
         <!-- Title bar -->
         <DockPanel Background="{StaticResource Surface}" LastChildFill="False">
             <Image Source="/MKW100 Editor;component/Assets/app.ico" Width="22" Height="22" Margin="18,0,10,0" RenderOptions.BitmapScalingMode="HighQuality" />
-            <TextBlock Text="MKW100 Editor" FontWeight="SemiBold" FontSize="14.5" VerticalAlignment="Center" Margin="0,0,22,0" />
+            <UniformGrid Rows="1" VerticalAlignment="Center" Margin="4,0,14,0">
+                <RadioButton x:Name="LightingMode" Style="{StaticResource Choice}" WindowChrome.IsHitTestVisibleInChrome="True" GroupName="Mode" Width="78" Height="32" Margin="0,0,4,0"
+                             Content="Lighting" ToolTip="Change the lighting" IsChecked="True" Checked="OnMode" />
+                <RadioButton x:Name="KeysMode" Style="{StaticResource Choice}" WindowChrome.IsHitTestVisibleInChrome="True" GroupName="Mode" Width="78" Height="32"
+                             Content="Keys" ToolTip="Change what the keys do" Checked="OnMode" />
+            </UniformGrid>
 
-            <Button x:Name="ProfileButton" WindowChrome.IsHitTestVisibleInChrome="True" Height="32" MinWidth="170" MaxWidth="220"
+            <Button x:Name="ProfileButton" WindowChrome.IsHitTestVisibleInChrome="True" Height="32" MinWidth="150" MaxWidth="180"
                     Padding="12,0" HorizontalContentAlignment="Stretch" VerticalAlignment="Center" Click="OnProfileButton"
                     ToolTip="Profiles: open, save or delete">
                 <DockPanel>
@@ -51,14 +56,14 @@
                 <TextBlock Style="{StaticResource Icon}" Text="&#xE712;" />
                 <Button.ContextMenu>
                     <ContextMenu>
-                        <MenuItem Header="Restore factory lighting" Click="OnRestoreFactory" />
+                        <MenuItem x:Name="RestoreItem" Header="Restore factory lighting" Click="OnRestoreFactory" />
                         <MenuItem Header="Open profiles folder" Click="OnOpenFolder" />
                         <MenuItem Header="Project page on GitHub" Click="OnProjectPage" />
                         <Separator />
                         <MenuItem x:Name="CheckItem" Header="Check for updates" Click="OnCheckForUpdates" />
                         <MenuItem x:Name="AutomaticItem" Header="Check automatically" IsCheckable="True" StaysOpenOnClick="True" Click="OnAutomaticUpdates" />
                         <Separator />
-                        <MenuItem x:Name="VersionItem" IsEnabled="False" />
+                        <MenuItem x:Name="AboutItem" Header="About MKW100 Editor" Click="OnAbout" />
                     </ContextMenu>
                 </Button.ContextMenu>
             </Button>
@@ -103,8 +108,11 @@
         <!-- Effect -->
         <UniformGrid x:Name="Effects" Grid.Row="2" Rows="1" Margin="24,10,24,0" MaxWidth="1180" />
 
+        <!-- Replaces the next two parts while changing keys -->
+        <controls:KeyPanel x:Name="Keys" Grid.Row="2" Grid.RowSpan="2" Visibility="Collapsed" />
+
         <!-- Settings of the effect -->
-        <Border Grid.Row="3" Margin="28,14,28,0" MaxWidth="1172" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="10" Height="232">
+        <Border x:Name="EffectSettings" Grid.Row="3" Margin="28,14,28,0" MaxWidth="1172" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="10" Height="232">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,20,0,0">
 
                 <StackPanel Width="232">
@@ -183,9 +191,54 @@
         <!-- Result -->
         <DockPanel Grid.Row="4" Margin="28,14,28,18" MaxWidth="1172">
             <Button x:Name="ApplyButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Width="200" Height="42" FontSize="14.5" Click="OnApply"
-                    ToolTip="Store this lighting in the keyboard (Ctrl+Enter)" ToolTipService.ShowOnDisabled="True" Content="Apply to keyboard" />
+                    ToolTip="Store this in the keyboard (Ctrl+Enter)" ToolTipService.ShowOnDisabled="True" Content="Apply to keyboard" />
             <TextBlock x:Name="StatusIcon" Style="{StaticResource Icon}" FontSize="16" Margin="2,0,10,0" />
             <TextBlock x:Name="Status" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,24,0" AutomationProperties.LiveSetting="Polite" />
         </DockPanel>
+
+        <!-- About. Covers everything below the title bar -->
+        <Grid x:Name="About" Grid.Row="1" Grid.RowSpan="4" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle">
+            <Border Background="#B8000000" MouseLeftButtonDown="OnCloseAbout" />
+            <Border Width="460" HorizontalAlignment="Center" VerticalAlignment="Center" Background="{StaticResource Surface}"
+                    BorderBrush="{StaticResource LineStrong}" BorderThickness="1" CornerRadius="10" Padding="26,22,26,22">
+                <StackPanel>
+                    <DockPanel>
+                        <Image x:Name="AboutLogo" Width="44" Height="44" Margin="0,0,14,0" RenderOptions.BitmapScalingMode="HighQuality" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="MKW100 Editor" FontSize="19" FontWeight="SemiBold" />
+                            <TextBlock x:Name="AboutVersion" Foreground="{StaticResource TextMuted}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <TextBlock TextWrapping="Wrap" Margin="0,14,0,0" LineHeight="20"
+                               Text="Changes the lighting, keys and macros of the HyperX Alloy MKW100 keyboard. It works without NGENUITY, and the keyboard remembers everything by itself." />
+
+                    <TextBlock Style="{StaticResource FieldLabel}" Text="Authors" Margin="0,18,0,8" />
+                    <StackPanel>
+                        <TextBlock Text="TROALINISM" FontWeight="SemiBold" />
+                        <TextBlock Text="Idea, direction and testing on the real keyboard" TextWrapping="Wrap" Foreground="{StaticResource TextMuted}" FontSize="13" Margin="0,1,0,10" />
+                        <TextBlock Text="Claude Code" FontWeight="SemiBold" />
+                        <TextBlock Text="Design and programming of this editor" TextWrapping="Wrap" Foreground="{StaticResource TextMuted}" FontSize="13" Margin="0,1,0,10" />
+                        <TextBlock Text="Freebuff" FontWeight="SemiBold" />
+                        <TextBlock Text="First version of the program, and measurements of the keyboard" TextWrapping="Wrap" Foreground="{StaticResource TextMuted}" FontSize="13" Margin="0,1,0,0" />
+                    </StackPanel>
+
+                    <TextBlock Style="{StaticResource FieldLabel}" Text="Thanks to" Margin="0,18,0,8" />
+                    <StackPanel>
+                        <TextBlock Text="Tadakai" FontWeight="SemiBold" />
+                        <TextBlock Text="MKW100 Studio: lighting protocol, light positions and preview" TextWrapping="Wrap" Foreground="{StaticResource TextMuted}" FontSize="13" Margin="0,1,0,0" />
+                    </StackPanel>
+
+                    <TextBlock Style="{StaticResource FieldLabel}" Text="License" Margin="0,18,0,8" />
+                    <TextBlock TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource TextMuted}"
+                               Text="MIT: free to use, change and share. Not made or supported by HyperX or HP." />
+
+                    <DockPanel Margin="0,20,0,0" LastChildFill="False">
+                        <Button Height="32" Padding="14,0" Margin="0,0,8,0" Click="OnProjectPage" Content="Project page" />
+                        <Button Height="32" Padding="14,0" Click="OnLicense" Content="Read the license" />
+                        <Button x:Name="CloseAboutButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Height="32" MinWidth="84" Click="OnCloseAbout" Content="Close" />
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
     </Grid>
 </Window>

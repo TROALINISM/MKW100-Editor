@@ -152,7 +152,7 @@ namespace Mkw100Editor.Tests
 
         public static void EditorUndoesAndRedoes()
         {
-            var editor = new Editor(new LightingState());
+            var editor = new Editor<LightingState>(new LightingState());
             Check.True(editor.Edit(s => s.Brightness = 2), "a change");
             Check.True(!editor.Edit(s => s.Brightness = 2), "no change");
             editor.Edit(s => s.Effect = EffectId.Solid);
@@ -174,7 +174,7 @@ namespace Mkw100Editor.Tests
         public static void EditorMergesQuickEditsOfOneControl()
         {
             DateTime time = new DateTime(2026, 1, 1);
-            var editor = new Editor(new LightingState(), () => time);
+            var editor = new Editor<LightingState>(new LightingState(), () => time);
             editor.Edit(s => s.Brightness = 4, "brightness");
             editor.Edit(s => s.Brightness = 3, "brightness");
             time = time.AddSeconds(5);

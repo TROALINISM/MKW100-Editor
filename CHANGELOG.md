@@ -2,6 +2,10 @@
 
 ## 1.1.0 (not released yet)
 
+- **Keys** at the top changes what a key does: another key or shortcut, a mouse button, a media key, a macro, or nothing
+- Macros: record what you type, add clicks, change the waiting times, and play them once, repeated or while held
+- **Reset all keys** in the menu with the three dots makes every key normal again
+- **About MKW100 Editor** in the same menu shows the version, the authors and the license
 - The editor finds new versions. Press **Update** at the top to install one; the editor then restarts with your lighting and profiles
 - It checks when it starts and every 12 hours. Turn this off with **Check automatically** in the menu with the three dots
 - **Check for updates** in the same menu looks right away

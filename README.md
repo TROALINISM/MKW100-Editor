@@ -4,15 +4,26 @@
 [![Release](https://img.shields.io/github/v/release/TROALINISM/MKW100-Editor)](https://github.com/TROALINISM/MKW100-Editor/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-A lighting editor for the **HyperX Alloy MKW100** keyboard on Windows. It talks to the keyboard directly, so you do not need NGENUITY, which no longer supports this keyboard in its current version.
+A lighting and key editor for the **HyperX Alloy MKW100** keyboard on Windows. It talks to the keyboard directly, so you do not need NGENUITY, which no longer supports this keyboard in its current version.
 
 **[Download for Windows](https://github.com/TROALINISM/MKW100-Editor/releases/latest/download/MKW100.Editor.exe)** (one small file, no installation)
+
+- **Lighting:** six kinds, from a simple color to a keyboard you paint key by key
+- **Keys:** turn any key except Fn into another key, a shortcut, a mouse button or a media key, or switch it off
+- **Macros:** record what you type and play it with one key
+- **Stays in the keyboard:** everything works without the editor, also on another PC
+
+> **Keys, macros, updates and the About page come with version 1.1.0, which is not released yet.** The download above is still 1.0.0, with lighting only. To try them now, [build the editor yourself](#build-it-yourself).
 
 ![MKW100 Editor with a painted keyboard](docs/screenshot.png)
 
 | Wave | Stacking |
 |---|---|
 | ![Wave effect](docs/wave.png) | ![Stacking effect](docs/stacking.png) |
+
+| Keys | Macros |
+|---|---|
+| ![Choosing a shortcut for a key](docs/keys.png) | ![Editing a macro](docs/macros.png) |
 
 ## Get it
 
@@ -42,6 +53,25 @@ Pick a color and drag over the keys.
 
 You can paint with one color, a gradient, a rainbow, stripes, checkers or random colors. A pattern spreads over the keys you paint.
 
+### Change what keys do
+
+Press **Keys** at the top, click a key on the picture, and choose what it does:
+
+| Choice | The key |
+|---|---|
+| **Normal** | Does what is printed on it |
+| **Key** | Acts as another key or a shortcut. Click the box and press it, or pick a common one |
+| **Mouse** | Clicks or turns the wheel |
+| **Media** | Changes the volume, controls music, opens the calculator and more |
+| **Macro** | Plays a series of keys and clicks: once, repeated, or while you hold it |
+| **Off** | Does nothing |
+
+To make a macro, press **New macro**, then **Record**, and type. Afterwards you can add clicks, remove steps and change the waiting times.
+
+**Apply to keyboard** replaces all key assignments and macros in the keyboard, including ones made with NGENUITY. To go back, choose **Reset all keys** in the menu with the three dots. The Fn key cannot be changed.
+
+Resetting, swapping a key and a macro that plays once were tested on a real keyboard. The other choices use the same format as HyperX's own program but are not tested on a keyboard yet. Please [report](https://github.com/TROALINISM/MKW100-Editor/issues/new/choose) what does not work.
+
 ### Shortcuts
 
 | Keys | Action |
@@ -63,8 +93,9 @@ The editor looks for a new version when it starts and every 12 hours. For this i
 
 ## What it cannot do
 
-- **Key assignment, macros, Game Mode settings and firmware updates.** The commands for these are not public, and a wrong guess could damage the keyboard's settings.
-- **Read the lighting from the keyboard.** If you change the lighting with the keyboard's own keys, the editor does not notice.
+- **Change Game Mode.** HyperX's own program has no command for it on this keyboard.
+- **Update the firmware.** This is left out on purpose, because a failed update can make the keyboard unusable.
+- **Read the keyboard.** The editor shows what you made in it. It does not notice lighting changed with the keyboard's own keys, or keys changed by another program.
 
 ## If something goes wrong
 
@@ -86,17 +117,17 @@ This builds the program, runs the tests and puts `MKW100 Editor.exe` in the `dis
 
 | Folder | Contents |
 |---|---|
-| `src/Mkw100Editor/Model` | Lighting, key layout, effects, painting, undo |
-| `src/Mkw100Editor/Device` | USB access and the lighting protocol |
+| `src/Mkw100Editor/Model` | Lighting, key layout, effects, painting, key actions, macros, undo |
+| `src/Mkw100Editor/Device` | USB access and the protocols for lighting and keys |
 | `src/Mkw100Editor/Storage` | Profiles and settings |
 | `src/Mkw100Editor/Updates` | Finding and installing new versions |
-| `src/Mkw100Editor/Controls`, `Themes` | The keyboard picture, the color picker and the look |
+| `src/Mkw100Editor/Controls`, `Themes` | The keyboard picture, the color picker, the key panel and the look |
 | `tests/Mkw100Editor.Tests` | Tests, including packets recorded from a version proven on a real keyboard |
-| `docs/PROTOCOL.md` | How the keyboard's lighting protocol works |
+| `docs/PROTOCOL.md` | How to talk to the keyboard |
 
 ## Credits
 
-The lighting protocol, the LED positions and the preview formulas come from [MKW100 Studio](https://github.com/Tadakai/MKW100-Studio) by Tadakai, a Linux program under the MIT license.
+The lighting protocol, the LED positions and the preview formulas come from [MKW100 Studio](https://github.com/Tadakai/MKW100-Studio) by Tadakai, a Linux program under the MIT license. The key and macro protocol was worked out from HyperX's NGENUITY 2.39; none of its code is in here.
 
 [Freebuff](https://freebuff.com) built the first version, a PowerShell program, and measured how the keyboard behaves on Windows. [Claude Code](https://claude.com/claude-code) rebuilt it as this program.
 

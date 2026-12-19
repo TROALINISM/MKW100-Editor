@@ -1,6 +1,6 @@
-# HyperX Alloy MKW100 lighting protocol
+# HyperX Alloy MKW100 protocol
 
-What is known about controlling the lighting of the HyperX Alloy MKW100 (model MK001, USB ID `03F0:0B8F`). Measured on Windows 11 with device version `0x2102`.
+What is known about controlling the HyperX Alloy MKW100 (model MK001, USB ID `03F0:0B8F`). Measured on Windows 11 with device version `0x2102`.
 
 The packet layout comes from [MKW100 Studio](https://github.com/Tadakai/MKW100-Studio) (MIT), whose author captured it from NGENUITY.
 
@@ -8,11 +8,11 @@ The packet layout comes from [MKW100 Studio](https://github.com/Tadakai/MKW100-S
 
 | Windows device path | Usage page / usage | Feature report | Purpose |
 |---|---|---|---|
-| `MI_00` | `0001` / `0006` | **65 bytes** | Keyboard, and the **lighting channel** |
+| `MI_00` | `0001` / `0006` | **65 bytes** | Keyboard, and the channel for **all commands below** |
 | `MI_01&Col01` | `0001` / `0002` | none | Mouse |
 | `MI_01&Col02` | `0001` / `0080` | none | System control |
 | `MI_01&Col03` | `000C` / `0001` | none | Media keys |
-| `MI_01&Col04` | `FFA0` / `0001` | 128 bytes, ID `04` | Vendor channel, commands unknown |
+| `MI_01&Col04` | `FFA0` / `0001` | 128 bytes, ID `04` | Vendor channel, purpose unknown |
 | `MI_01&Col05` | `FFFF` / `0001` | none | Vendor defined |
 | `MI_02` | `0001` / `0006` | none | Second keyboard |
 
@@ -89,6 +89,83 @@ Positions 14 to 16, 87, 88, 114 and the others not listed have no LED in this la
 | Paint, Wave | The keyboard confirmed the transfer. Nobody has compared the result with the screen yet. |
 | Stacking, Cycle and the directions | Not tried. The packets follow MKW100 Studio. |
 
-## Not known
+## Key assignment and macros
 
-Key assignment, macros, Game Mode settings and firmware updates. They probably use the vendor channel `MI_01&Col04`. No capture of these commands is public. Do not send guesses, because a wrong write can change the keyboard's memory.
+**Tried on a real keyboard (device version `0x2102`):** an empty table, a key that acts as another key, and a macro that plays once. The mouse, media and disabled entries, modifiers, the two repeat modes, and mouse events in macros have not been tried yet. The commands were read from the program code of HyperX's own NGENUITY 2.39 (`NGenuity2Helper.exe`, the classes `CMDKBAlloyMKW100SetKeyMatrix` and `CMDKBAlloyMKW100SetMacro`). Three things support the reading: the same code holds the lighting transfer above, which works; its 119 key positions are exactly the table positions above; and this project's packets equal the ones that NGENUITY's code makes for the same setup, apart from the random one (`tests/Mkw100Editor.Tests/Golden/keys.txt`).
+
+They use the same channel as the lighting, `MI_00` with 65-byte reports. Byte positions are positions in the 64-byte packet. "Check" means: wait 7 ms, read the reply, and expect `04 <command> 00 01`.
+
+### Key assignment
+
+The whole table is sent each time. NGENUITY has no command to read it back.
+
+| Step | Packet | Then |
+|---|---|---|
+| 1 | `04 AB` | Check; stop if it fails |
+| 2 | 65 random bytes, also in place of the report ID; Windows may refuse them | Wait 5 ms |
+| 3 | `04 02` | Check; stop if it fails. Wait 10 ms. |
+| 4 | `04 08`, `[8]=0A` (number of packets that follow) | Wait 20 ms, check; stop if it fails |
+| 5 | 9 packets with the table, 16 entries of 4 bytes in each | Wait 5 ms before each, 10 ms after the last |
+| 6 | Zeros, `[62]=AA [63]=55` | Wait 10 ms |
+| 7 | `04 02` | Check twice; only the second one counts. Wait 10 ms. |
+| 8 | `04 12` | Check |
+
+An entry is at the table position of its key:
+
+| Assignment | Entry |
+|---|---|
+| The key's own function | `00 00 00 00` |
+| Keyboard key | `02 <modifiers> <key> 00`, with the USB HID key number |
+| Modifier key | `02 <modifiers> 00 00` |
+| Mouse button | `01 01 <button> 00`: left `01`, right `02`, middle `04`, back `08`, forward `10` |
+| Double click | `01 02 01 00` |
+| Mouse wheel | `01 03 <step> 00`: up `01`, down `FF` |
+| Media key | `03 <low> <high> 00`, with the USB HID consumer number, such as `E9 00` for volume up |
+| Macro | `06 <number> <mode> 00`: the macro's place in the macro table from 0; mode `00` once, `02` repeat, `03` repeat while held |
+| Disabled | `05 00 00 00` |
+
+Modifiers are added together: left Ctrl `01`, Shift `02`, Alt `04`, Win `08`, and right Ctrl `10`, Shift `20`, Alt `40`, Win `80`. Windows shortcuts are keyboard keys with modifiers, such as `02 01 06 00` for Ctrl+C.
+
+### Macros
+
+NGENUITY sends all macros first and the key table after them.
+
+| Step | Packet | Then |
+|---|---|---|
+| 1 | `04 AB` | Check; stop if it fails |
+| 2 | 65 random bytes, as above | Wait 10 ms |
+| 3 | `04 02` | Check, but go on either way. Wait 10 ms. |
+| 4 | `04 0C`, `[8]` and `[9]` = number of data packets + 1, low byte first | Wait 2 ms for each of these packets, check; stop if it fails |
+| 5 | The data packets | Wait 5 ms after each, 10 ms more after the last |
+| 6 | Zeros, `[62]=AA [63]=55` | Wait 10 ms |
+| 7 | `04 02` | Check twice; only the second one counts. Wait 10 ms. |
+| 8 | `04 E0`, then `04 13`, then `04 E0`, then `04 12` | Check each, 10 ms between them |
+
+The data is one block, cut into pieces of 64 bytes. All numbers have the low byte first.
+
+- **Bytes 0 to 399:** where each of up to 100 macros starts in the block, 4 bytes each. The first one starts at 400.
+- **Each macro:** 4 bytes with the number of its events times 2, 4 zero bytes, and then its events.
+- **Each event, 8 bytes:** `00 00 <code> <flags>`, then `<delay, 2 bytes> 00 50`. The delay is the time in milliseconds until the next event.
+
+| Event | Code | Flags down | Flags up |
+|---|---|---|---|
+| Keyboard key | USB HID key number | `B0` | `30` |
+| Mouse button | `01` left, `02` right, `04` middle, `08` back, `10` forward | `90` | `10` |
+| Mouse wheel | `01` up, `FF` down | `A0` | |
+
+NGENUITY replaces the low byte of a delay with `64` (100 ms) when that byte is 0. It keeps the number of data packets in one byte, so it cannot send more than 255 of them.
+
+### Other commands in the same code
+
+| Command | Purpose |
+|---|---|
+| `04 05`, `[8]=02` | Device information. The reply has the layout in `[20]` and the country in `[24]`. NGENUITY sends `04 02` after it. |
+| `04 E0` | Keep alive, sent once when the keyboard is found |
+
+## Not possible or not known
+
+- **Game Mode settings:** NGENUITY has no command for them on this keyboard. Its function for it is empty. The keyboard only reports when Game Mode is turned on or off, with the input report `05 07 xx 01` or `05 07 xx 00`.
+- **Firmware updates:** left out on purpose. A failed update can make the keyboard unusable.
+- **The vendor channel `MI_01&Col04`:** the commands above do not use it.
+
+Do not send guesses, because a wrong write can change the keyboard's memory.
