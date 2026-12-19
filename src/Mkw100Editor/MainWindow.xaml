@@ -1,0 +1,186 @@
+<Window x:Class="Mkw100Editor.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:Mkw100Editor.Controls"
+        xmlns:model="clr-namespace:Mkw100Editor.Model"
+        Title="MKW100 Editor" Width="1240" Height="860" MinWidth="980" MinHeight="640"
+        WindowStartupLocation="CenterScreen" Icon="/MKW100 Editor;component/Assets/app.ico"
+        Background="{StaticResource Canvas}" Foreground="{StaticResource Text}"
+        FontFamily="{StaticResource UiFont}" FontSize="13.5" UseLayoutRounding="True"
+        TextOptions.TextFormattingMode="Ideal">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="52" ResizeBorderThickness="6" GlassFrameThickness="0,0,0,1" CornerRadius="0" UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+
+    <Grid x:Name="Root">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="52" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Title bar -->
+        <DockPanel Background="{StaticResource Surface}" LastChildFill="False">
+            <Image Source="/MKW100 Editor;component/Assets/app.ico" Width="22" Height="22" Margin="18,0,10,0" RenderOptions.BitmapScalingMode="HighQuality" />
+            <TextBlock Text="MKW100 Editor" FontWeight="SemiBold" FontSize="14.5" VerticalAlignment="Center" Margin="0,0,22,0" />
+
+            <Button x:Name="ProfileButton" WindowChrome.IsHitTestVisibleInChrome="True" Height="32" MinWidth="170" MaxWidth="320"
+                    Padding="12,0" HorizontalContentAlignment="Stretch" VerticalAlignment="Center" Click="OnProfileButton"
+                    ToolTip="Profiles: open, save or delete">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="10" Margin="12,1,0,0" Foreground="{StaticResource TextMuted}" />
+                    <TextBlock x:Name="ProfileName" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+            </Button>
+            <Button x:Name="UndoButton" Style="{StaticResource QuietButton}" WindowChrome.IsHitTestVisibleInChrome="True" Margin="10,0,0,0"
+                    Click="OnUndo" ToolTip="Undo (Ctrl+Z)" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="Undo">
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE7A7;" />
+            </Button>
+            <Button x:Name="RedoButton" Style="{StaticResource QuietButton}" WindowChrome.IsHitTestVisibleInChrome="True"
+                    Click="OnRedo" ToolTip="Redo (Ctrl+Y)" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="Redo">
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE7A6;" />
+            </Button>
+
+            <Button DockPanel.Dock="Right" Style="{StaticResource CloseButton}" Click="OnClose" Content="&#xE8BB;" AutomationProperties.Name="Close" />
+            <Button x:Name="MaximizeButton" DockPanel.Dock="Right" Style="{StaticResource WindowButton}" Click="OnMaximize" Content="&#xE922;" AutomationProperties.Name="Maximize" />
+            <Button DockPanel.Dock="Right" Style="{StaticResource WindowButton}" Click="OnMinimize" Content="&#xE921;" AutomationProperties.Name="Minimize" />
+            <Button x:Name="MoreButton" DockPanel.Dock="Right" Style="{StaticResource QuietButton}" WindowChrome.IsHitTestVisibleInChrome="True" Margin="0,0,10,0"
+                    Click="OnMenuButton" ToolTip="More" AutomationProperties.Name="More">
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE712;" />
+                <Button.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Restore factory lighting" Click="OnRestoreFactory" />
+                        <MenuItem Header="Open profiles folder" Click="OnOpenFolder" />
+                        <MenuItem Header="Project page on GitHub" Click="OnProjectPage" />
+                        <Separator />
+                        <MenuItem x:Name="VersionItem" IsEnabled="False" />
+                    </ContextMenu>
+                </Button.ContextMenu>
+            </Button>
+            <StackPanel x:Name="DevicePanel" DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,12,0" Background="Transparent">
+                <Ellipse x:Name="DeviceDot" Width="8" Height="8" Fill="{StaticResource TextMuted}" VerticalAlignment="Center" />
+                <TextBlock x:Name="DeviceText" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource TextMuted}" Text="Looking for the keyboard" />
+            </StackPanel>
+        </DockPanel>
+
+        <Popup x:Name="ProfilePopup" PlacementTarget="{Binding ElementName=ProfileButton}" Placement="Bottom" VerticalOffset="6"
+               StaysOpen="False" AllowsTransparency="True" Closed="OnProfilesClosed">
+            <Border Width="300" Background="{StaticResource Raised}" BorderBrush="{StaticResource LineStrong}" BorderThickness="1" CornerRadius="8" Padding="8"
+                    TextElement.Foreground="{StaticResource Text}" TextElement.FontFamily="{StaticResource UiFont}" TextElement.FontSize="13.5">
+                <StackPanel>
+                    <TextBlock x:Name="NoProfiles" Text="No profiles yet. Name your lighting below to save it." TextWrapping="Wrap" Foreground="{StaticResource TextMuted}" Margin="8,6,8,10" />
+                    <ScrollViewer MaxHeight="280" VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="ProfileList" />
+                    </ScrollViewer>
+                    <Rectangle Height="1" Fill="{StaticResource LineStrong}" Margin="4,8,4,10" />
+                    <DockPanel Margin="4,0,4,4">
+                        <Button x:Name="SaveButton" DockPanel.Dock="Right" Margin="8,0,0,0" MinWidth="76" Height="32" Padding="12,0" Click="OnSaveProfile" Content="Save" />
+                        <TextBox x:Name="NewName" MaxLength="60" TextChanged="OnNameChanged" KeyDown="OnNameKey"
+                                 AutomationProperties.Name="Profile name" ToolTip="Profile name" />
+                    </DockPanel>
+                    <TextBlock x:Name="NameProblem" Foreground="{StaticResource Bad}" FontSize="12.5" TextWrapping="Wrap" Margin="6,4,6,4" Visibility="Collapsed" />
+                </StackPanel>
+            </Border>
+        </Popup>
+
+        <!-- Keyboard -->
+        <Grid Grid.Row="1" Margin="28,16,28,6">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="28" />
+            </Grid.RowDefinitions>
+            <controls:KeyboardView x:Name="Board" AutomationProperties.Name="Keyboard" />
+            <TextBlock x:Name="BoardHint" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Bottom" Foreground="{StaticResource TextMuted}" FontSize="13" />
+        </Grid>
+
+        <!-- Effect -->
+        <UniformGrid x:Name="Effects" Grid.Row="2" Rows="1" Margin="24,10,24,0" MaxWidth="1180" />
+
+        <!-- Settings of the effect -->
+        <Border Grid.Row="3" Margin="28,14,28,0" MaxWidth="1172" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="10" Height="232">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,20,0,0">
+
+                <StackPanel Width="232">
+                    <DockPanel>
+                        <TextBlock x:Name="BrightnessValue" DockPanel.Dock="Right" />
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Brightness" Margin="0" />
+                    </DockPanel>
+                    <Slider x:Name="BrightnessSlider" Margin="0,4,0,14" ValueChanged="OnBrightness" AutomationProperties.Name="Brightness" />
+
+                    <StackPanel x:Name="SpeedPanel">
+                        <DockPanel>
+                            <TextBlock x:Name="SpeedValue" DockPanel.Dock="Right" />
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="Speed" Margin="0" />
+                        </DockPanel>
+                        <Slider x:Name="SpeedSlider" Margin="0,4,0,14" ValueChanged="OnSpeed" AutomationProperties.Name="Speed" />
+                    </StackPanel>
+
+                    <StackPanel x:Name="DirectionPanel">
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Direction" />
+                        <UniformGrid x:Name="Directions" Rows="1" Margin="-3,0">
+                            <RadioButton Style="{StaticResource Choice}" Margin="3,0" Tag="{x:Static model:Direction.Left}" Checked="OnDirection" ToolTip="Left" AutomationProperties.Name="Left" Content="&#x2190;" FontSize="16" />
+                            <RadioButton Style="{StaticResource Choice}" Margin="3,0" Tag="{x:Static model:Direction.Up}" Checked="OnDirection" ToolTip="Up" AutomationProperties.Name="Up" Content="&#x2191;" FontSize="16" />
+                            <RadioButton Style="{StaticResource Choice}" Margin="3,0" Tag="{x:Static model:Direction.Down}" Checked="OnDirection" ToolTip="Down" AutomationProperties.Name="Down" Content="&#x2193;" FontSize="16" />
+                            <RadioButton Style="{StaticResource Choice}" Margin="3,0" Tag="{x:Static model:Direction.Right}" Checked="OnDirection" ToolTip="Right" AutomationProperties.Name="Right" Content="&#x2192;" FontSize="16" />
+                        </UniformGrid>
+                    </StackPanel>
+
+                    <StackPanel x:Name="FillPanel">
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Paint with" />
+                        <UniformGrid x:Name="Fills" Columns="3" Rows="2" Margin="-3,-3,-3,3" />
+                        <UniformGrid x:Name="Shapes" Rows="1" Margin="-3,0">
+                            <RadioButton Style="{StaticResource Choice}" Height="26" Margin="3,0" Tag="{x:Static model:FillShape.Right}" Checked="OnShape" ToolTip="Left to right" AutomationProperties.Name="Left to right" Content="&#x2192;" />
+                            <RadioButton Style="{StaticResource Choice}" Height="26" Margin="3,0" Tag="{x:Static model:FillShape.Down}" Checked="OnShape" ToolTip="Top to bottom" AutomationProperties.Name="Top to bottom" Content="&#x2193;" />
+                            <RadioButton Style="{StaticResource Choice}" Height="26" Margin="3,0" Tag="{x:Static model:FillShape.DiagonalDown}" Checked="OnShape" ToolTip="Diagonal, downward" AutomationProperties.Name="Diagonal, downward" Content="&#x2198;" />
+                            <RadioButton Style="{StaticResource Choice}" Height="26" Margin="3,0" Tag="{x:Static model:FillShape.DiagonalUp}" Checked="OnShape" ToolTip="Diagonal, upward" AutomationProperties.Name="Diagonal, upward" Content="&#x2197;" />
+                            <RadioButton Style="{StaticResource Choice}" Height="26" Margin="3,0" Tag="{x:Static model:FillShape.Radial}" Checked="OnShape" ToolTip="From the center outward" AutomationProperties.Name="From the center outward" Content="&#x25CE;" />
+                        </UniformGrid>
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel x:Name="ColorPanel" Margin="30,0,0,0">
+                    <DockPanel Height="38" Margin="0,-6,0,8" LastChildFill="False">
+                        <TextBlock x:Name="ColorLabel" Style="{StaticResource FieldLabel}" VerticalAlignment="Center" Margin="0,0,14,0" />
+                        <StackPanel x:Name="Slots" Orientation="Horizontal" VerticalAlignment="Center" />
+                        <Button x:Name="SwapButton" Style="{StaticResource QuietButton}" Click="OnSwap" ToolTip="Swap the two colors" AutomationProperties.Name="Swap the two colors">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE8AB;" />
+                        </Button>
+                    </DockPanel>
+                    <controls:ColorPicker x:Name="Picker" ColorPicked="OnColorPicked" />
+                </StackPanel>
+
+                <StackPanel x:Name="GroupPanel" Margin="30,0,0,0" Width="196">
+                    <TextBlock Style="{StaticResource FieldLabel}" Text="Paint a whole group" />
+                    <UniformGrid x:Name="Groups" Columns="2" Margin="-3,-3,-3,0" />
+                    <Button x:Name="AdjustButton" Margin="0,9,0,0" Height="32" Padding="12,0" HorizontalContentAlignment="Stretch" Click="OnMenuButton">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                            <TextBlock Text="Change all keys" />
+                        </DockPanel>
+                        <Button.ContextMenu>
+                            <ContextMenu MinWidth="230">
+                                <MenuItem Header="Brighter" Tag="Brighter" Click="OnAdjust" StaysOpenOnClick="True" />
+                                <MenuItem Header="Darker" Tag="Darker" Click="OnAdjust" StaysOpenOnClick="True" />
+                                <MenuItem Header="Invert colors" Tag="Invert" Click="OnAdjust" />
+                                <MenuItem Header="Mirror left and right" Tag="Mirror" Click="OnAdjust" />
+                                <MenuItem Header="Shuffle" Tag="Shuffle" Click="OnAdjust" StaysOpenOnClick="True" />
+                                <Separator />
+                                <MenuItem Header="Turn all off" Tag="Clear" Click="OnAdjust" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Result -->
+        <DockPanel Grid.Row="4" Margin="28,14,28,18" MaxWidth="1172">
+            <Button x:Name="ApplyButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Width="200" Height="42" FontSize="14.5" Click="OnApply"
+                    ToolTip="Store this lighting in the keyboard (Ctrl+Enter)" ToolTipService.ShowOnDisabled="True" Content="Apply to keyboard" />
+            <TextBlock x:Name="StatusIcon" Style="{StaticResource Icon}" FontSize="16" Margin="2,0,10,0" />
+            <TextBlock x:Name="Status" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,24,0" AutomationProperties.LiveSetting="Polite" />
+        </DockPanel>
+    </Grid>
+</Window>

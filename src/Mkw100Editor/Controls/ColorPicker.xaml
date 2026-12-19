@@ -1,0 +1,62 @@
+<UserControl x:Class="Mkw100Editor.Controls.ColorPicker"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel Orientation="Horizontal" Height="140">
+
+        <!-- Left to right: stronger color. Bottom to top: brighter. -->
+        <Grid x:Name="Shade" Width="164" Cursor="Cross" Background="Transparent">
+            <Border x:Name="ShadeHue" CornerRadius="6" />
+            <Border CornerRadius="6">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                        <GradientStop Color="#FFFFFFFF" Offset="0" />
+                        <GradientStop Color="#00FFFFFF" Offset="1" />
+                    </LinearGradientBrush>
+                </Border.Background>
+            </Border>
+            <Border CornerRadius="6">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="#00000000" Offset="0" />
+                        <GradientStop Color="#FF000000" Offset="1" />
+                    </LinearGradientBrush>
+                </Border.Background>
+            </Border>
+            <Canvas IsHitTestVisible="False">
+                <Grid x:Name="ShadeMark" Width="16" Height="16" Margin="-8,-8,0,0">
+                    <Ellipse Stroke="#A0000000" StrokeThickness="4" />
+                    <Ellipse Margin="1" Stroke="White" StrokeThickness="2" />
+                </Grid>
+            </Canvas>
+        </Grid>
+
+        <Grid x:Name="Hue" Width="18" Margin="10,0,0,0" Cursor="SizeNS" Background="Transparent">
+            <Border CornerRadius="6">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="#FF0000" Offset="0" />
+                        <GradientStop Color="#FFFF00" Offset="0.1667" />
+                        <GradientStop Color="#00FF00" Offset="0.3333" />
+                        <GradientStop Color="#00FFFF" Offset="0.5" />
+                        <GradientStop Color="#0000FF" Offset="0.6667" />
+                        <GradientStop Color="#FF00FF" Offset="0.8333" />
+                        <GradientStop Color="#FF0000" Offset="1" />
+                    </LinearGradientBrush>
+                </Border.Background>
+            </Border>
+            <Canvas IsHitTestVisible="False">
+                <Border x:Name="HueMark" Width="24" Height="8" Margin="-3,-4,0,0" CornerRadius="3"
+                        BorderBrush="White" BorderThickness="2" Background="#30000000" />
+            </Canvas>
+        </Grid>
+
+        <StackPanel Margin="14,0,0,0" Width="198">
+            <UniformGrid x:Name="Swatches" Columns="6" Rows="2" HorizontalAlignment="Left" />
+            <DockPanel Margin="0,12,0,0" Width="198" HorizontalAlignment="Left">
+                <TextBlock Text="Color code" Foreground="{StaticResource TextMuted}" FontSize="12.5" VerticalAlignment="Center" Margin="0,0,10,0" />
+                <TextBox x:Name="Hex" MaxLength="7" FontFamily="Consolas" FontSize="14" CharacterCasing="Upper"
+                         AutomationProperties.Name="Color code" ToolTip="Type a color code such as #FF8800 and press Enter" />
+            </DockPanel>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

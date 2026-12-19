@@ -1,0 +1,15 @@
+# Build output
+bin/
+obj/
+dist/
+.vs/
+*.user
+
+# Local only: reference copies, notes and the old PowerShell version
+/Ngenuity/
+/MKW100 Studio/
+/archive/
+/MKW100 Programmer/
+/.cloud-attachments/
+/.freebuff/
+/.claude/
