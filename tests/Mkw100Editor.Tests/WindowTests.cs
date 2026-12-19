@@ -12,6 +12,7 @@ using System.Windows.Threading;
 using Mkw100Editor.Device;
 using Mkw100Editor.Model;
 using Mkw100Editor.Storage;
+using Mkw100Editor.Updates;
 
 namespace Mkw100Editor.Tests
 {
@@ -39,6 +40,12 @@ namespace Mkw100Editor.Tests
 
         private static void WithWindow(Action<MainWindow, FakeKeyboard, ProfileStore> test)
         {
+            WithWindow(new FakeReleases(), null, null, test);
+        }
+
+        private static void WithWindow(FakeReleases releases, string programFile, Action<ProfileStore> prepare,
+            Action<MainWindow, FakeKeyboard, ProfileStore> test)
+        {
             if (app == null)
             {
                 // Application.Run does this in the real program
@@ -54,8 +61,9 @@ namespace Mkw100Editor.Tests
             {
                 var keyboard = new FakeKeyboard();
                 var store = new ProfileStore(folder.Path);
+                if (prepare != null) prepare(store);
                 // On screen but out of sight, so that everything is laid out and drawn
-                var window = new MainWindow(store, keyboard)
+                var window = new MainWindow(store, keyboard, new Updater(releases, new Version(1, 0, 0, 0), programFile))
                 {
                     WindowStartupLocation = WindowStartupLocation.Manual,
                     Left = -5000, Top = -5000, ShowActivated = false, ShowInTaskbar = false, Width = 1240, Height = 860
@@ -296,10 +304,86 @@ namespace Mkw100Editor.Tests
             });
         }
 
+        private static void Choose(MenuItem item)
+        {
+            item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        }
+
+        public static void AnUpdateIsOfferedAndInstalled()
+        {
+            using (var folder = new TemporaryFolder())
+            {
+                string program = Path.Combine(folder.Path, "Editor.exe");
+                File.WriteAllText(program, "old version");
+                FakeReleases releases = FakeReleases.WithThisProgram();
+                WithWindow(releases, program, null, (window, keyboard, store) =>
+                {
+                    Pump(() => window.UpdateButton.IsVisible && window.UpdateButton.IsEnabled);
+                    Check.Equal("Update to " + releases.Latest.Name, (string)window.UpdateButton.Content, "button");
+                    Check.True(!window.Status.Text.Contains("available"), "an automatic check is quiet");
+
+                    releases.Problem = "No network.";
+                    Click(window.UpdateButton);
+                    Pump(() => window.UpdateButton.IsEnabled);
+                    Check.Equal("Could not update. No network.", window.Status.Text, "problem");
+                    Check.True(!window.RestartAfterClose, "no restart after a problem");
+
+                    // Started during a transfer, the restart has to wait for it
+                    releases.Problem = null;
+                    bool closed = false;
+                    window.Closed += delegate { closed = true; };
+                    keyboard.Gate.Reset();
+                    Click(window.ApplyButton);
+                    Click(window.UpdateButton);
+                    Pump(() => window.RestartAfterClose);
+                    Check.True(!closed, "still open during the transfer");
+                    keyboard.Gate.Set();
+                    Pump(() => closed);
+                    Check.Equal(1, keyboard.Written.Count, "transfers");
+                    Check.True(File.ReadAllBytes(program).SequenceEqual(releases.Program), "new version is in place");
+                });
+            }
+        }
+
+        public static void AutomaticChecksCanBeTurnedOff()
+        {
+            FakeReleases releases = FakeReleases.WithThisProgram();
+            WithWindow(releases, null, s => s.SaveAutomaticUpdates(false), (window, keyboard, store) =>
+            {
+                Check.True(!window.AutomaticItem.IsChecked, "menu shows the choice");
+                Check.True(window.CheckItem.IsEnabled, "no check is running");
+                Check.Equal(0, releases.Checks, "checks while turned off");
+
+                // Asking still works
+                Choose(window.CheckItem);
+                Pump(() => window.CheckItem.IsEnabled);
+                Check.Equal(1, releases.Checks, "checks after asking");
+                Check.True(window.Status.Text.Contains("is available"), window.Status.Text);
+
+                releases.Latest = null;
+                Choose(window.CheckItem);
+                Pump(() => window.CheckItem.IsEnabled);
+                Check.True(window.Status.Text.StartsWith("You have the latest version", StringComparison.Ordinal), window.Status.Text);
+                Check.True(!window.UpdateButton.IsVisible, "no button without an update");
+
+                releases.Problem = "No network.";
+                Choose(window.CheckItem);
+                Pump(() => window.CheckItem.IsEnabled);
+                Check.Equal("Could not check for updates. No network.", window.Status.Text, "problem");
+
+                window.AutomaticItem.IsChecked = true;
+                Choose(window.AutomaticItem);
+                Check.True(store.LoadAutomaticUpdates(), "choice is remembered");
+                Pump(() => window.CheckItem.IsEnabled);
+                Check.Equal(4, releases.Checks, "turning it on checks right away");
+            });
+        }
+
         public static void Screenshots()
         {
             if (Program.ScreenshotFolder == null) return;
-            WithWindow((window, keyboard, store) =>
+            var releases = new FakeReleases();
+            WithWindow(releases, null, null, (window, keyboard, store) =>
             {
                 foreach (EffectInfo info in EffectInfo.All.Where(i => i.Id != EffectId.Paint))
                 {
@@ -347,6 +431,12 @@ namespace Mkw100Editor.Tests
                 window.Height = window.MinHeight;
                 Pump(() => true);
                 Save(window.Root, "paint-small");
+                releases.Latest = FakeReleases.WithThisProgram().Latest;
+                window.NewName.Text = "A profile with quite a long name";
+                Click(window.SaveButton);
+                Choose(window.CheckItem);
+                Pump(() => window.CheckItem.IsEnabled);
+                Save(window.Root, "update-small");
                 window.Width = 1900;
                 window.Height = 1040;
                 Pump(() => true);

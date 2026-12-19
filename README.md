@@ -55,6 +55,12 @@ You can paint with one color, a gradient, a rainbow, stripes, checkers or random
 
 Open the profile list at the top left to save, open or delete profiles. Deleted profiles go to the Recycle Bin. The files are in `%APPDATA%\MKW100 Editor\profiles`. The first time it starts, the editor copies your profiles from the older MKW100 Programmer.
 
+## Updates
+
+When there is a new version, an **Update** button appears at the top. It downloads the new version from this page, checks that it arrived unchanged, and restarts the editor. Your lighting and profiles stay.
+
+The editor looks for a new version when it starts and every 12 hours. For this it asks GitHub for the latest release, and sends nothing about you or your keyboard. To turn this off, open the menu with the three dots and uncheck **Check automatically**. **Check for updates** in the same menu always works.
+
 ## What it cannot do
 
 - **Key assignment, macros, Game Mode settings and firmware updates.** The commands for these are not public, and a wrong guess could damage the keyboard's settings.
@@ -82,7 +88,8 @@ This builds the program, runs the tests and puts `MKW100 Editor.exe` in the `dis
 |---|---|
 | `src/Mkw100Editor/Model` | Lighting, key layout, effects, painting, undo |
 | `src/Mkw100Editor/Device` | USB access and the lighting protocol |
-| `src/Mkw100Editor/Storage` | Profiles |
+| `src/Mkw100Editor/Storage` | Profiles and settings |
+| `src/Mkw100Editor/Updates` | Finding and installing new versions |
 | `src/Mkw100Editor/Controls`, `Themes` | The keyboard picture, the color picker and the look |
 | `tests/Mkw100Editor.Tests` | Tests, including packets recorded from a version proven on a real keyboard |
 | `docs/PROTOCOL.md` | How the keyboard's lighting protocol works |

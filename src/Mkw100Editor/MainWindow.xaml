@@ -26,7 +26,7 @@
             <Image Source="/MKW100 Editor;component/Assets/app.ico" Width="22" Height="22" Margin="18,0,10,0" RenderOptions.BitmapScalingMode="HighQuality" />
             <TextBlock Text="MKW100 Editor" FontWeight="SemiBold" FontSize="14.5" VerticalAlignment="Center" Margin="0,0,22,0" />
 
-            <Button x:Name="ProfileButton" WindowChrome.IsHitTestVisibleInChrome="True" Height="32" MinWidth="170" MaxWidth="320"
+            <Button x:Name="ProfileButton" WindowChrome.IsHitTestVisibleInChrome="True" Height="32" MinWidth="170" MaxWidth="220"
                     Padding="12,0" HorizontalContentAlignment="Stretch" VerticalAlignment="Center" Click="OnProfileButton"
                     ToolTip="Profiles: open, save or delete">
                 <DockPanel>
@@ -55,6 +55,9 @@
                         <MenuItem Header="Open profiles folder" Click="OnOpenFolder" />
                         <MenuItem Header="Project page on GitHub" Click="OnProjectPage" />
                         <Separator />
+                        <MenuItem x:Name="CheckItem" Header="Check for updates" Click="OnCheckForUpdates" />
+                        <MenuItem x:Name="AutomaticItem" Header="Check automatically" IsCheckable="True" StaysOpenOnClick="True" Click="OnAutomaticUpdates" />
+                        <Separator />
                         <MenuItem x:Name="VersionItem" IsEnabled="False" />
                     </ContextMenu>
                 </Button.ContextMenu>
@@ -63,6 +66,8 @@
                 <Ellipse x:Name="DeviceDot" Width="8" Height="8" Fill="{StaticResource TextMuted}" VerticalAlignment="Center" />
                 <TextBlock x:Name="DeviceText" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource TextMuted}" Text="Looking for the keyboard" />
             </StackPanel>
+            <Button x:Name="UpdateButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" WindowChrome.IsHitTestVisibleInChrome="True"
+                    Height="30" Padding="12,0" Margin="0,0,16,0" VerticalAlignment="Center" FontSize="13" Visibility="Collapsed" Click="OnUpdate" />
         </DockPanel>
 
         <Popup x:Name="ProfilePopup" PlacementTarget="{Binding ElementName=ProfileButton}" Placement="Bottom" VerticalOffset="6"

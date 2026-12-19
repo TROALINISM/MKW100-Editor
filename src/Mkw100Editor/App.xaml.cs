@@ -1,29 +1,35 @@
 using System;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Mkw100Editor.Device;
 using Mkw100Editor.Storage;
+using Mkw100Editor.Updates;
 
 namespace Mkw100Editor
 {
     public partial class App : Application
     {
         private Mutex singleInstance;
+        private Updater updater;
+        private MainWindow window;
 
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
 
             // Two programs that write at the same time would mix their packets
-            bool first;
-            singleInstance = new Mutex(true, "Mkw100Editor.SingleInstance", out first);
-            if (!first)
+            singleInstance = new Mutex(false, "Mkw100Editor.SingleInstance");
+            if (!TakeTurn())
             {
+                singleInstance.Dispose();
+                singleInstance = null;
                 ShowRunningInstance();
                 Shutdown();
                 return;
@@ -35,14 +41,51 @@ namespace Mkw100Editor
             // This window is simple enough to draw without it.
             RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
 
-            MainWindow = new MainWindow(ProfileStore.OpenDefault(), new KeyboardLink());
-            MainWindow.Show();
+            updater = Updater.ForThisProgram();
+            Task.Run(() => updater.CleanUp());
+
+            window = new MainWindow(ProfileStore.OpenDefault(), new KeyboardLink(), updater);
+            MainWindow = window;
+            window.Show();
+        }
+
+        private bool TakeTurn()
+        {
+            try
+            {
+                return singleInstance.WaitOne(0);
+            }
+            catch (AbandonedMutexException)
+            {
+                // The last one crashed, so it is our turn
+                return true;
+            }
         }
 
         protected override void OnExit(ExitEventArgs e)
         {
-            if (singleInstance != null) singleInstance.Dispose();
+            if (singleInstance != null)
+            {
+                singleInstance.ReleaseMutex();
+                singleInstance.Dispose();
+            }
+            // Only now, because the new version would not start beside this one
+            if (window != null && window.RestartAfterClose) StartNewVersion();
             base.OnExit(e);
+        }
+
+        private void StartNewVersion()
+        {
+            try
+            {
+                using (Process.Start(new ProcessStartInfo(updater.ProgramFile) { UseShellExecute = false })) { }
+            }
+            catch (Win32Exception error)
+            {
+                MessageBox.Show(
+                    "The update is installed, but the editor could not start again. Start it yourself.\n\n" + error.Message,
+                    "MKW100 Editor", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         }
 
         private static void ShowRunningInstance()

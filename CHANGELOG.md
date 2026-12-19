@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0 (not released yet)
+
+- The editor finds new versions. Press **Update** at the top to install one; the editor then restarts with your lighting and profiles
+- It checks when it starts and every 12 hours. Turn this off with **Check automatically** in the menu with the three dots
+- **Check for updates** in the same menu looks right away
+
+Version 1.0.0 cannot update itself, so download this version once by hand.
+
 ## 1.0.0
 
 The first release. Download `MKW100.Editor.exe` and run it. It needs Windows 10 or 11 and no installation. Windows may warn you the first time, because the file is not signed.

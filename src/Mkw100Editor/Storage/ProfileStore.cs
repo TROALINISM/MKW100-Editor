@@ -3,26 +3,30 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Web.Script.Serialization;
 using Microsoft.VisualBasic.FileIO;
 using Mkw100Editor.Model;
 
 namespace Mkw100Editor.Storage
 {
-    /// <summary>Profiles and the last session, as JSON files in the user's application data.</summary>
+    /// <summary>Profiles, the last session and the settings of the program, as JSON files in the user's application data.</summary>
     public sealed class ProfileStore
     {
         private const string Extension = ".json";
+        private const string AutomaticUpdates = "automaticUpdates";
         private static readonly string[] ReservedNames =
             ("CON PRN AUX NUL COM1 COM2 COM3 COM4 COM5 COM6 COM7 COM8 COM9 " +
              "LPT1 LPT2 LPT3 LPT4 LPT5 LPT6 LPT7 LPT8 LPT9").Split(' ');
 
         private readonly string profilesFolder;
         private readonly string sessionFile;
+        private readonly string settingsFile;
 
         public ProfileStore(string folder)
         {
             profilesFolder = Path.Combine(folder, "profiles");
             sessionFile = Path.Combine(folder, "last.json");
+            settingsFile = Path.Combine(folder, "settings.json");
         }
 
         /// <summary>Opens the user's store. The first time, it brings over the data of the old MKW100 Programmer.</summary>
@@ -90,7 +94,7 @@ namespace Mkw100Editor.Storage
 
         public bool Exists(string name) { return File.Exists(PathOf(name)); }
         public LightingState Load(string name) { return ProfileFormat.Parse(File.ReadAllText(PathOf(name))); }
-        public void Save(string name, LightingState state) { Write(PathOf(name), state); }
+        public void Save(string name, LightingState state) { Write(PathOf(name), ProfileFormat.Serialize(state)); }
 
         /// <summary>Moves the profile to the Recycle Bin.</summary>
         public void Delete(string name)
@@ -112,16 +116,38 @@ namespace Mkw100Editor.Storage
             }
         }
 
-        public void SaveSession(LightingState state) { Write(sessionFile, state); }
+        public void SaveSession(LightingState state) { Write(sessionFile, ProfileFormat.Serialize(state)); }
+
+        /// <summary>Whether the program looks for updates by itself. It does, unless the user turned it off.</summary>
+        public bool LoadAutomaticUpdates()
+        {
+            try
+            {
+                if (!File.Exists(settingsFile)) return true;
+                var settings = new JavaScriptSerializer().DeserializeObject(File.ReadAllText(settingsFile)) as IDictionary<string, object>;
+                object value;
+                return settings == null || !settings.TryGetValue(AutomaticUpdates, out value) || !false.Equals(value);
+            }
+            catch (Exception error)
+            {
+                if (!IsFileError(error) && !(error is ArgumentException) && !(error is InvalidOperationException)) throw;
+                return true;
+            }
+        }
+
+        public void SaveAutomaticUpdates(bool automatic)
+        {
+            Write(settingsFile, new JavaScriptSerializer().Serialize(new Dictionary<string, object> { { AutomaticUpdates, automatic } }));
+        }
 
         private string PathOf(string name) { return Path.Combine(profilesFolder, name + Extension); }
 
-        // Writes next to the target first, so a crash cannot leave a half-written profile
-        private static void Write(string path, LightingState state)
+        // Writes next to the target first, so a crash cannot leave a half-written file
+        private static void Write(string path, string text)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             string temporary = path + ".tmp";
-            File.WriteAllText(temporary, ProfileFormat.Serialize(state), new UTF8Encoding(false));
+            File.WriteAllText(temporary, text, new UTF8Encoding(false));
             if (File.Exists(path)) File.Replace(temporary, path, null);
             else File.Move(temporary, path);
         }

@@ -18,6 +18,13 @@ jobs:
       - name: Build and test
         shell: powershell
         run: ./build.ps1
+      # The editor refuses an update whose program has another version than its release
+      - name: Compare the tag with the version of the program
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: powershell
+        run: |
+          $version = (Get-Item 'dist/MKW100 Editor.exe').VersionInfo.FileVersion
+          if ("$env:GITHUB_REF_NAME.0" -ne "v$version") { throw "The tag is $env:GITHUB_REF_NAME, but the program is version $version." }
       - uses: actions/upload-artifact@v4
         with:
           name: MKW100 Editor
@@ -38,4 +45,7 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" "MKW100 Editor.exe" --repo "$GITHUB_REPOSITORY" --title "MKW100 Editor $GITHUB_REF_NAME" --notes-file CHANGELOG.md --verify-tag
+        # The notes are the part of the changelog about this version
+        run: |
+          awk -v version="${GITHUB_REF_NAME#v}" '/^## /{ found = ($2 == version); next } found' CHANGELOG.md > notes.md
+          gh release create "$GITHUB_REF_NAME" "MKW100 Editor.exe" --repo "$GITHUB_REPOSITORY" --title "MKW100 Editor $GITHUB_REF_NAME" --notes-file notes.md --verify-tag

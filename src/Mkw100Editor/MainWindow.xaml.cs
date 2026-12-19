@@ -17,6 +17,7 @@ using Mkw100Editor.Controls;
 using Mkw100Editor.Device;
 using Mkw100Editor.Model;
 using Mkw100Editor.Storage;
+using Mkw100Editor.Updates;
 
 namespace Mkw100Editor
 {
@@ -28,11 +29,13 @@ namespace Mkw100Editor
 
         private readonly ProfileStore store;
         private readonly IKeyboardLink keyboard;
+        private readonly Updater updater;
         private readonly Editor editor;
         private readonly PaintBrush brush = new PaintBrush();
         private readonly Dictionary<EffectId, Border> effectIcons = new Dictionary<EffectId, Border>();
         private readonly DispatcherTimer autosave;
         private readonly DispatcherTimer deviceCheck;
+        private readonly DispatcherTimer updateCheck;
 
         private bool refreshing;            // the window is being updated, not the user
         private int slot;                   // color being edited
@@ -43,11 +46,15 @@ namespace Mkw100Editor
         private bool busy;                  // a transfer is running
         private bool closeWhenDone;
         private int deviceCheckNumber;
+        private Release update;             // newer version, or null
+        private bool updaterBusy;           // checking or downloading
+        private bool closed;
 
-        public MainWindow(ProfileStore store, IKeyboardLink keyboard)
+        public MainWindow(ProfileStore store, IKeyboardLink keyboard, Updater updater)
         {
             this.store = store;
             this.keyboard = keyboard;
+            this.updater = updater;
             editor = new Editor(store.LoadSession() ?? new LightingState());
 
             refreshing = true;
@@ -60,8 +67,8 @@ namespace Mkw100Editor
             BuildEffects();
             BuildFills();
             BuildGroups();
-            Version version = typeof(MainWindow).Assembly.GetName().Version;
-            VersionItem.Header = "Version " + version.ToString(3);
+            VersionItem.Header = "Version " + updater.CurrentName;
+            AutomaticItem.IsChecked = store.LoadAutomaticUpdates();
 
             Board.Brush = brush;
             Board.Painted += keys => editor.Edit(s => keys.CopyTo(s.Keys, 0));
@@ -81,6 +88,9 @@ namespace Mkw100Editor
                 CheckDevice();
             };
 
+            updateCheck = new DispatcherTimer { Interval = TimeSpan.FromHours(12) };
+            updateCheck.Tick += delegate { CheckForUpdates(false); };
+
             editor.Changed += delegate
             {
                 autosave.Stop();
@@ -93,10 +103,14 @@ namespace Mkw100Editor
             ShowState();
             ShowSync();
             CheckDevice();
+            ApplyAutomaticUpdates();
         }
 
         /// <summary>The lighting being edited.</summary>
         public LightingState Lighting { get { return editor.State; } }
+
+        /// <summary>A new version is in place and has to be started when this one has closed.</summary>
+        public bool RestartAfterClose { get; private set; }
 
         // ---- Building the choices ----
 
@@ -659,6 +673,83 @@ namespace Mkw100Editor
             TryFiles("Could not remember your lighting for next time", () => store.SaveSession(editor.State));
         }
 
+        // ---- Updates ----
+
+        private void OnAutomaticUpdates(object sender, RoutedEventArgs e)
+        {
+            TryFiles("Could not remember this choice", () => store.SaveAutomaticUpdates(AutomaticItem.IsChecked));
+            ApplyAutomaticUpdates();
+        }
+
+        private void ApplyAutomaticUpdates()
+        {
+            updateCheck.IsEnabled = AutomaticItem.IsChecked;
+            if (AutomaticItem.IsChecked) CheckForUpdates(false);
+        }
+
+        private void OnCheckForUpdates(object sender, RoutedEventArgs e) { CheckForUpdates(true); }
+
+        // An automatic check only shows the button, and only when there is something new
+        private async void CheckForUpdates(bool asked)
+        {
+            if (updaterBusy) return;
+            SetUpdaterBusy(true);
+            if (asked) Say("Checking for updates.", Tone.Info);
+
+            string problem = null;
+            try
+            {
+                update = await Task.Run(() => updater.FindUpdate());
+            }
+            catch (UpdateException error)
+            {
+                problem = error.Message;
+            }
+            if (closed) return;
+
+            SetUpdaterBusy(false);
+            if (!asked) return;
+            if (problem != null) Say("Could not check for updates. " + problem, Tone.Bad);
+            else if (update != null) Say("Version " + update.Name + " is available. Press the button at the top to install it.", Tone.Info);
+            else Say("You have the latest version, " + updater.CurrentName + ".", Tone.Good);
+        }
+
+        private async void OnUpdate(object sender, RoutedEventArgs e)
+        {
+            if (updaterBusy || update == null) return;
+            SetUpdaterBusy(true);
+            UpdateButton.Content = "Updating\u2026";
+            Say("Downloading version " + update.Name + ". The editor then restarts.", Tone.Info);
+            try
+            {
+                Release release = update;
+                byte[] program = await Task.Run(() => updater.Download(release));
+                if (closed) return;
+                // Not in the background: closing the window halfway could leave the folder without the program
+                updater.Install(release, program);
+            }
+            catch (UpdateException error)
+            {
+                if (closed) return;
+                SetUpdaterBusy(false);
+                Say("Could not update. " + error.Message, Tone.Bad);
+                return;
+            }
+            RestartAfterClose = true;
+            Close();
+        }
+
+        private void SetUpdaterBusy(bool value)
+        {
+            updaterBusy = value;
+            CheckItem.IsEnabled = !value;
+            UpdateButton.IsEnabled = !value;
+            UpdateButton.Visibility = Visible(update != null);
+            if (update == null) return;
+            UpdateButton.Content = "Update to " + update.Name;
+            UpdateButton.ToolTip = "Download version " + update.Name + " and restart the editor. Your lighting and profiles stay.";
+        }
+
         // ---- Menu ----
 
         private void OnMenuButton(object sender, RoutedEventArgs e)
@@ -757,7 +848,9 @@ namespace Mkw100Editor
 
         protected override void OnClosed(EventArgs e)
         {
+            closed = true;
             deviceCheck.Stop();
+            updateCheck.Stop();
             SaveSession();
             base.OnClosed(e);
         }

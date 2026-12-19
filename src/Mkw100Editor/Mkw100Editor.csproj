@@ -84,6 +84,8 @@
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Storage\ProfileFormat.cs" />
     <Compile Include="Storage\ProfileStore.cs" />
+    <Compile Include="Updates\GitHubReleases.cs" />
+    <Compile Include="Updates\Updater.cs" />
     <Resource Include="Assets\app.ico" />
     <None Include="app.manifest" />
   </ItemGroup>

@@ -73,6 +73,25 @@ namespace Mkw100Editor.Tests
             }
         }
 
+        public static void AutomaticUpdatesAreRemembered()
+        {
+            using (var folder = new TemporaryFolder())
+            {
+                var store = new ProfileStore(folder.Path);
+                Check.True(store.LoadAutomaticUpdates(), "on at first");
+                store.SaveAutomaticUpdates(false);
+                Check.True(!new ProfileStore(folder.Path).LoadAutomaticUpdates(), "off");
+                store.SaveAutomaticUpdates(true);
+                Check.True(store.LoadAutomaticUpdates(), "on again");
+                foreach (string text in new[] { "", "{ broken", "[]", "{\"automaticUpdates\":5}" })
+                {
+                    File.WriteAllText(Path.Combine(folder.Path, "settings.json"), text);
+                    Check.True(store.LoadAutomaticUpdates(), "on with a broken file");
+                }
+                Check.Equal(0, store.List().Count, "settings are not a profile");
+            }
+        }
+
         public static void ABrokenSessionIsIgnored()
         {
             using (var folder = new TemporaryFolder())
