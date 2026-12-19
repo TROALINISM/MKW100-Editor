@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.0 (not released yet)
+## 1.1.0 (2026-12-20)
 
 - **Keys** at the top changes what a key does: another key or shortcut, a mouse button, a media key, a macro, or nothing
 - Macros: record what you type, add clicks, change the waiting times, and play them once, repeated or while held

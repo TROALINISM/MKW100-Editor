@@ -13,8 +13,6 @@ A lighting and key editor for the **HyperX Alloy MKW100** keyboard on Windows. I
 - **Macros:** record what you type and play it with one key
 - **Stays in the keyboard:** everything works without the editor, also on another PC
 
-> **Keys, macros, updates and the About page come with version 1.1.0, which is not released yet.** The download above is still 1.0.0, with lighting only. To try them now, [build the editor yourself](#build-it-yourself).
-
 ![MKW100 Editor with a painted keyboard](docs/screenshot.png)
 
 | Wave | Stacking |
@@ -70,7 +68,7 @@ To make a macro, press **New macro**, then **Record**, and type. Afterwards you 
 
 **Apply to keyboard** replaces all key assignments and macros in the keyboard, including ones made with NGENUITY. To go back, choose **Reset all keys** in the menu with the three dots. The Fn key cannot be changed.
 
-Resetting, swapping a key and a macro that plays once were tested on a real keyboard. The other choices use the same format as HyperX's own program but are not tested on a keyboard yet. Please [report](https://github.com/TROALINISM/MKW100-Editor/issues/new/choose) what does not work.
+Every choice in this table was tested on a real keyboard, with macros that play once and that repeat. Macros that play while held and clicks inside macros use the same format as HyperX's own program, but are not confirmed yet. Please [report](https://github.com/TROALINISM/MKW100-Editor/issues/new/choose) what does not work.
 
 ### Shortcuts
 
