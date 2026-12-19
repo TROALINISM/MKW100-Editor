@@ -108,6 +108,12 @@ The editor looks for a new version when it starts and every 12 hours. For this i
 - **Update the firmware.** This is left out on purpose, because a failed update can make the keyboard unusable.
 - **Notice changes by itself.** It does not see lighting changed with the keyboard's own keys, or keys changed by another program, until you press **Read from keyboard**.
 
+## Linux
+
+The editor runs only on Windows. The keyboard remembers everything, so you can set it up on a Windows PC and then use it on Linux. To change the lighting on Linux itself, try [MKW100 Studio](https://github.com/Tadakai/MKW100-Studio).
+
+A Linux version is possible, but needs someone to test it on a real keyboard. If you have an MKW100 and use Linux, please [open an issue](https://github.com/TROALINISM/MKW100-Editor/issues/new/choose) and name your distribution.
+
 ## If something goes wrong
 
 - **The keyboard is not found:** plug it directly into the PC. The editor finds it by itself.
