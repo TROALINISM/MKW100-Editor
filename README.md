@@ -1,12 +1,22 @@
 # MKW100 Editor
 
-A lighting editor for the **HyperX Alloy MKW100** keyboard on Windows. It talks to the keyboard directly, so you do not need NGENUITY.
+[![Build](https://github.com/TROALINISM/MKW100-Editor/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/TROALINISM/MKW100-Editor/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/TROALINISM/MKW100-Editor)](https://github.com/TROALINISM/MKW100-Editor/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+A lighting editor for the **HyperX Alloy MKW100** keyboard on Windows. It talks to the keyboard directly, so you do not need NGENUITY, which no longer supports this keyboard in its current version.
+
+**[Download for Windows](https://github.com/TROALINISM/MKW100-Editor/releases/latest/download/MKW100.Editor.exe)** (one small file, no installation)
 
 ![MKW100 Editor with a painted keyboard](docs/screenshot.png)
 
+| Wave | Stacking |
+|---|---|
+| ![Wave effect](docs/wave.png) | ![Stacking effect](docs/stacking.png) |
+
 ## Get it
 
-1. Download `MKW100 Editor.exe` from the [releases page](https://github.com/TROALINISM/MKW100-Editor/releases), or [build it](#build-it-yourself).
+1. [Download the program](https://github.com/TROALINISM/MKW100-Editor/releases/latest/download/MKW100.Editor.exe), or [build it](#build-it-yourself).
 2. Run it.
 
 It is one small file. It needs Windows 10 or 11, and no installation, driver or administrator rights. Windows may warn you the first time, because the file is not signed.
@@ -56,6 +66,8 @@ Open the profile list at the top left to save, open or delete profiles. Deleted 
 - **Applying fails:** close NGENUITY and try again. Two programs cannot write at the same time.
 - **The keyboard stops typing:** unplug it and plug it in again. This can happen if a transfer is cut off, for example if you pull the cable while applying.
 
+Something else? [Report it](https://github.com/TROALINISM/MKW100-Editor/issues/new/choose).
+
 ## Build it yourself
 
 You do not need to install anything. The compiler is part of Windows.
@@ -78,5 +90,7 @@ This builds the program, runs the tests and puts `MKW100 Editor.exe` in the `dis
 ## Credits
 
 The lighting protocol, the LED positions and the preview formulas come from [MKW100 Studio](https://github.com/Tadakai/MKW100-Studio) by Tadakai, a Linux program under the MIT license.
+
+[Freebuff](https://freebuff.com) built the first version, a PowerShell program, and measured how the keyboard behaves on Windows. [Claude Code](https://claude.com/claude-code) rebuilt it as this program.
 
 MKW100 Editor is under the [MIT license](LICENSE). It is not made or supported by HyperX or HP.

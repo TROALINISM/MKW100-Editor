@@ -31,10 +31,11 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: MKW100 Editor
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" "MKW100 Editor.exe" --repo "$GITHUB_REPOSITORY" --title "MKW100 Editor $GITHUB_REF_NAME" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" "MKW100 Editor.exe" --repo "$GITHUB_REPOSITORY" --title "MKW100 Editor $GITHUB_REF_NAME" --notes-file CHANGELOG.md --verify-tag
